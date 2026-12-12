@@ -666,6 +666,21 @@ def build_signal_module_mk2_icon() -> Canvas:
     return canvas
 
 
+def build_gaussian_module_icon() -> Canvas:
+    canvas = Canvas(16, 16)
+    _module_board(canvas)
+    for y in range(3, 12):
+        for x in range(3, 13):
+            r2 = (x - 7.5) ** 2 + (y - 7) ** 2
+            if r2 < 2:
+                canvas.set(x, y, (218, 255, 252, 255))
+            elif r2 < 6:
+                canvas.set(x, y, CYAN)
+            elif r2 < 21 and (x + y) % 2:
+                canvas.set(x, y, CYAN_DEEP if r2 < 12 else (185, 151, 255, 255))
+    return canvas
+
+
 def build_flight_goggles_icon() -> Canvas:
     canvas = Canvas(16, 16)
     frame = (29, 41, 52, 255)
@@ -972,6 +987,7 @@ def main() -> None:
     write(build_signal_module_mk1_icon(), "textures", "item", "signal_module_mk1.png")
     write(build_signal_module_mk2_icon(), "textures", "item", "signal_module_mk2.png")
     write(build_flight_goggles_icon(), "textures", "item", "flight_goggles.png")
+    write(build_gaussian_module_icon(), "textures", "item", "gaussian_module.png")
     write(build_broadcast_module_icon(), "textures", "item", "broadcast_module.png")
     write(build_jet_module_icon(), "textures", "item", "jet_module.png")
     write(build_speed_module_icon(), "textures", "item", "speed_module.png")

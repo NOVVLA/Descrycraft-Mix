@@ -1,6 +1,7 @@
 """Boot a disposable 26.3 server twice and verify legacy settings migration."""
 
 import gzip
+import os
 from pathlib import Path
 import queue
 import struct
@@ -27,10 +28,10 @@ def write_settings(path, enabled):
 
 def boot(commands):
     process = subprocess.Popen(
-        [str(ROOT / "gradlew"), "runServer", "--no-daemon", "--console=plain",
+        [str(ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")), "runServer", "--no-daemon", "--console=plain",
          "-PdescrycraftSmokeTest=true"],
         cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT, text=True, bufsize=1,
+        stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1,
     )
     output = queue.Queue()
 
@@ -62,6 +63,7 @@ def boot(commands):
         assert started, "Server never completed startup"
         text = "".join(log)
         assert "Verified inventory bench" in text and "Verified goggle ground" in text, "Bench or goggles failed"
+        assert "Verified Gaussian dependency" in text, "Gaussian splat checks did not complete"
         assert "Verified jet throttle, wear, collision and broadcast range" in text, "Jet checks did not complete"
         assert "Verified stacked launch, sight, inventory, spacing and succession" in text, "Launch checks did not complete"
         assert "Verified impact, cover and smoke volume" in text, "Impact checks did not complete"

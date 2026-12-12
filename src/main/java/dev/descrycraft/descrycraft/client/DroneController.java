@@ -516,7 +516,11 @@ public final class DroneController {
     }
 
     private static void sendMove(ReconDroneEntity drone) {
-        var options = Minecraft.getInstance().options;
+        var mc = Minecraft.getInstance();
+        var options = mc.options;
+        var window = mc.getWindow();
+        float fov = mc.gameRenderer.mainCamera().getFov();
+        float aspect = (float) window.getWidth() / Math.max(1, window.getHeight());
         int input = (options.keyJump.isDown() ? 1 : 0) - (options.keyShift.isDown() ? 1 : 0);
         ClientPacketDistributor.sendToServer(new DroneMovePayload(
                 drone.getId(),
@@ -525,7 +529,8 @@ public final class DroneController {
                 drone.getZ(),
                 Mth.wrapDegrees(drone.getYRot() + OPTICS.yaw()),
                 Mth.clamp(drone.getXRot() + OPTICS.pitch(), -90.0F, 90.0F),
-                (float) (rollAngle + tumble + flipSign * FlightDynamics.flip(flipTicks)), (byte) input));
+                (float) (rollAngle + tumble + flipSign * FlightDynamics.flip(flipTicks)), (byte) input,
+                (byte) Math.round(Math.clamp(fov, 1F, 120F)), (byte) Math.round(Math.clamp(aspect, 0.5F, 3F) * 64)));
     }
 
     /**

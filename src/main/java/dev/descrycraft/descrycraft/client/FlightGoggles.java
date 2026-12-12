@@ -20,7 +20,8 @@ import org.joml.Vector3fc;
 /** Short lived, per-airframe scan history. No client block lookups through occluders. */
 final class FlightGoggles {
     private static final int CYAN = 0xFF72E5D5;
-    private static final Map<Integer, Feed> feeds = new HashMap<>();
+    // Keep a bounded history even if the pilot repeatedly recovers and redeploys scouts.
+    private static final LinkedHashMap<Integer, Feed> feeds = new LinkedHashMap<>(16, 0.75F, true);
     private static final Map<Integer, ArrayDeque<Vec3>> tracks = new HashMap<>();
     private static ClientLevel world;
     private static int clock;
@@ -32,11 +33,18 @@ final class FlightGoggles {
         int received;
         final LinkedHashMap<Long, GogglePayload.Sample> ground = new LinkedHashMap<>();
         final ArrayDeque<Echo> points = new ArrayDeque<>();
+        SplatHistory cloud;
 
         void update(GogglePayload next) {
             received = clock;
             latest = next;
-            if (!next.enhanced()) points.clear();
+            if (next.gaussian() && next.enhanced()) {
+                if (cloud == null) cloud = new SplatHistory();
+                cloud.update(next.splats(), clock);
+            } else {
+                cloud = null;
+            }
+            if (!next.enhanced() || cloud != null) points.clear();
             for (var sample : next.samples()) {
                 if (sample.ground()) {
                     var p = sample.pos();
@@ -45,7 +53,7 @@ final class FlightGoggles {
                     ground.put(key, sample);
                     if (ground.size() > 512) ground.pollFirstEntry();
                 }
-                if (next.enhanced() && sample.offset() >= 0) {
+                if (next.enhanced() && cloud == null && sample.offset() >= 0) {
                     points.addLast(new Echo(sample.point(), clock));
                     if (points.size() > 1024) points.removeFirst();
                 }
@@ -68,6 +76,7 @@ final class FlightGoggles {
             world = mc.level;
         }
         feeds.computeIfAbsent(packet.id(), k -> new Feed()).update(packet);
+        if (feeds.size() > 16) feeds.pollFirstEntry();
     }
 
     private static boolean visible(Feed feed) {
@@ -81,11 +90,13 @@ final class FlightGoggles {
             return;
         }
         clock++;
-        feeds.values().removeIf(f -> clock - f.received > 15);
+        feeds.values().removeIf(f -> clock - f.received > 15 && (f.cloud == null
+                || f.cloud.empty() || clock - f.received >= SplatHistory.MEMORY));
         var ids = new HashSet<Integer>();
         for (var feed : feeds.values()) {
+            if (feed.cloud != null && clock % 5 == 0) feed.cloud.expire(clock);
             while (!feed.points.isEmpty() && clock - feed.points.getFirst().time() > 100) feed.points.removeFirst();
-            if (visible(feed)) ids.addAll(feed.latest.marks());
+            if (visible(feed) && clock - feed.received <= 15) ids.addAll(feed.latest.marks());
         }
         tracks.keySet().retainAll(ids);
         for (int id : ids) {
@@ -117,11 +128,14 @@ final class FlightGoggles {
         Camera camera = mc.gameRenderer.mainCamera();
         if (!camera.isInitialized()) return;
         var view = new Projection(camera, g.guiWidth(), g.guiHeight(),
-                g.guiHeight() * 0.5 / Math.tan(Math.toRadians(DroneMarkerOverlay.fov()) * 0.5));
+                g.guiHeight() * 0.5 / Math.tan(Math.toRadians(camera.getFov()) * 0.5));
         Feed focus = null;
+        var cloud = new SplatOverlay(view, clock);
         double best = Double.MAX_VALUE;
         for (var feed : feeds.values()) {
             if (!visible(feed)) continue;
+            if (feed.cloud != null) feed.cloud.visit(cloud::add);
+            if (clock - feed.received > 15) continue;
             double distance = feed.latest.center().distSqr(mc.player.blockPosition());
             if (distance < best) {
                 best = distance;
@@ -137,6 +151,7 @@ final class FlightGoggles {
                 g.fill(p.x, p.y, p.x + 1, p.y + 1, alpha << 24 | color);
             }
         }
+        cloud.submit(g);
         if (focus == null) return;
         for (var trail : tracks.values()) drawTrack(g, view, trail);
         drawMap(g, mc, focus);
@@ -149,7 +164,8 @@ final class FlightGoggles {
         var origin = feed.latest.center();
         g.fill(x - radius - 2, y - radius - 15, x + radius + 3, y + radius + 3, 0xDA06121B);
         g.outline(x - radius - 2, y - radius - 15, 2 * radius + 5, 2 * radius + 18, 0xB641888B);
-        String mode = Component.translatable(feed.latest.enhanced() ? "hud.descrycraft.cloud" : "hud.descrycraft.map").getString();
+        String mode = Component.translatable(feed.cloud != null ? "hud.descrycraft.gaussian"
+                : feed.latest.enhanced() ? "hud.descrycraft.cloud" : "hud.descrycraft.map").getString();
         g.text(mc.font, mc.font.plainSubstrByWidth(mode + " #" + feed.latest.id(), 2 * radius - 9), x - radius + 1, y - radius - 12, CYAN, false);
         g.text(mc.font, "N", x + radius - 6, y - radius - 12, CYAN, false);
         for (var tile : feed.ground.values()) {
@@ -161,8 +177,8 @@ final class FlightGoggles {
         g.outline(x - 2, y - 2, 5, 5, 0xFFFFFFFF);
     }
 
-    private record Projection(Camera camera, int width, int height, double focal) {
-        private static double dot(Vec3 p, Vector3fc v) {
+    record Projection(Camera camera, int width, int height, double focal) {
+        static double dot(Vec3 p, Vector3fc v) {
             return p.x * v.x() + p.y * v.y() + p.z * v.z();
         }
 

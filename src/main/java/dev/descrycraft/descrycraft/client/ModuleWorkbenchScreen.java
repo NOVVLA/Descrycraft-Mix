@@ -56,16 +56,16 @@ public class ModuleWorkbenchScreen extends AbstractContainerScreen<ModuleWorkben
         g.text(font, slot, 268 - font.width(slot), 30, CYAN, false);
         if (x >= 33 && x < 276 && y >= 22 && y < 47) g.setTooltipForNextFrame(font, hull, mx, my);
         for (int i = 0; i < icons.length; i++) {
-            int bx = 8 + i % 2 * 148, by = 52 + i / 2 * 22, flag = DroneModules.FLAGS[i];
-            boolean hover = x >= bx && x < bx + 144 && y >= by && y < by + 20;
+            int bx = 8 + i % 2 * 148, by = 49 + i / 2 * 20, flag = DroneModules.FLAGS[i];
+            boolean hover = x >= bx && x < bx + 144 && y >= by && y < by + 19;
             boolean fitted = DroneModules.has(DroneModules.of(hull), flag);
             var supply = menu.supply(flag);
             boolean can = fitted ? DroneModules.canRemove(DroneModules.of(hull), flag)
                     : !supply.isEmpty() && ((DroneModuleItem) icons[i].getItem()).canInstallOn(hull);
             boolean off = DroneModules.has(DroneModules.offOf(hull), flag);
             int color = fitted ? off ? 0xFFFFBF63 : CYAN : can ? INK : MUTED;
-            g.fill(bx, by, bx + 144, by + 20, fitted ? 0xFF16403F : can ? 0xFF1A303B : 0xFF111F28);
-            if (hover) g.outline(bx, by, 144, 20, color);
+            g.fill(bx, by, bx + 144, by + 19, fitted ? 0xFF16403F : can ? 0xFF1A303B : 0xFF111F28);
+            if (hover) g.outline(bx, by, 144, 19, color);
             g.item(icons[i], bx + 3, by + 2);
             g.text(font, font.plainSubstrByWidth(icons[i].getHoverName().getString(), 96), bx + 22, by + 6, color, false);
             String state = fitted ? off ? "OFF" : "ON" : can ? "+" : "–";
@@ -87,9 +87,9 @@ public class ModuleWorkbenchScreen extends AbstractContainerScreen<ModuleWorkben
             if (x >= 8 && x < 32) cycle(-1);
             if (x >= 276 && x < 300) cycle(1);
         }
-        if (selected < 0 || x < 8 || x >= 300 || y < 52 || y >= 206
-                || (x - 8) % 148 >= 144 || (y - 52) % 22 >= 20) return true;
-        int i = (int) ((y - 52) / 22) * 2 + (int) ((x - 8) / 148);
+        if (selected < 0 || x < 8 || x >= 300 || y < 49 || y >= 209
+                || (x - 8) % 148 >= 144 || (y - 49) % 20 >= 19) return true;
+        int i = (int) ((y - 49) / 20) * 2 + (int) ((x - 8) / 148);
         boolean remove = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
         if (i < icons.length && (remove || event.button() == InputConstants.MOUSE_BUTTON_LEFT)) {
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId,

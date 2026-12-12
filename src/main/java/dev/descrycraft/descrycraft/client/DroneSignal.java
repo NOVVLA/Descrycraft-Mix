@@ -11,8 +11,10 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import dev.descrycraft.descrycraft.entity.ReconDroneEntity;
+import dev.descrycraft.descrycraft.item.DroneModules;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -29,6 +31,7 @@ public final class DroneSignal {
             .withFragmentShader(id("post/signal_blur"))
             .withBindGroupLayout(BindGroupLayout.builder()
                     .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+                    .withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("BlurConfig", UniformType.UNIFORM_BUFFER).build())
             .withColorTargetState(ColorTargetState.DEFAULT)
             .build();
@@ -45,7 +48,8 @@ public final class DroneSignal {
     private static float MAX_RADIUS = 6.0F;
     public static final double NO_BATTERY_SEVERITY = 1.8D;
 
-    private record Frame(float radius, float radialBlur, float loss, float tube, float broadcast, int droneId, int tick) {}
+    private record Frame(float radius, float radialBlur, float loss, float tube, float broadcast,
+                         int droneId, int tick, boolean gaussian) {}
 
     private DroneSignal() {}
 
@@ -94,7 +98,8 @@ public final class DroneSignal {
             // Keep the monochrome penalty independent of animated noise and comfort options.
             float tube = !drone.broadcast() && drone.isAttackDrone() && drone.hasBattery() ? (float) amount(drone, distance) : 0.0F;
             frame = new Frame(MAX_RADIUS * loss, DroneShake.radialBlur(),
-                    drone.hasBattery() ? loss : 0.0F, tube, drone.broadcast() ? (float) amount(drone, distance) : 0, drone.getId(), drone.tickCount);
+                    drone.hasBattery() ? loss : 0.0F, tube, drone.broadcast() ? (float) amount(drone, distance) : 0,
+                    drone.getId(), drone.tickCount, drone.hasModule(DroneModules.GAUSSIAN));
         }
         state.setRenderData(FRAME, frame);
     }
@@ -106,8 +111,9 @@ public final class DroneSignal {
             return;
         }
         if (frame.broadcast() <= 0) broadcastDrone = -1;
-        if (frame.broadcast() <= 0 && frame.tube() <= 0.0F && frame.loss() < 0.12F
-                && frame.radius() < 0.5F && frame.radialBlur() <= 0.001F) {
+        boolean clear = frame.broadcast() <= 0 && frame.tube() <= 0.0F && frame.loss() < 0.12F
+                && frame.radius() < 0.5F && frame.radialBlur() <= 0.001F;
+        if (clear && !frame.gaussian()) {
             cachedDrone = -1;
             return;
         }
@@ -140,10 +146,11 @@ public final class DroneSignal {
         boolean freeze = frame.loss() > 0.72F && frame.radialBlur() <= 0.001F
                 && frame.droneId() == cachedDrone && age >= 0 && age <= 3 && frame.tick() % 37 < 3;
         // Each pass owns a ring buffer so eight draws cannot overwrite each other's uniforms.
-        for (int index = digital ? last - 1 : freeze ? last : 0; index < RADIUS_SCALES.length; index++) {
+        var camera = state.cameraRenderState;
+        for (int index = digital || clear ? last - 1 : freeze ? last : 0; index < RADIUS_SCALES.length; index++) {
             if (UNIFORMS[index] == null) {
                 UNIFORMS[index] = new MappableRingBuffer(() -> "Descrycraft BlurConfig",
-                        GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, 32);
+                        GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, 48);
             }
             MappableRingBuffer uniforms = UNIFORMS[index];
             float radius = frame.radius() * RADIUS_SCALES[index];
@@ -154,7 +161,9 @@ public final class DroneSignal {
                         .putVec4(digital ? (float) phase : index == last ? frame.loss() : 0.0F,
                                 digital ? span : frame.tick() % 12000,
                                 index == last ? frame.tube() : 0.0F,
-                                digital ? (index == last ? -1 : frame.broadcast()) : 0);
+                                digital ? (index == last ? -1 : frame.broadcast()) : 0)
+                        .putVec4(index == last && frame.gaussian() ? Camera.PROJECTION_Z_NEAR : 0,
+                                camera.depthFar, 1 / camera.projectionMatrix.m00(), 1 / camera.projectionMatrix.m11());
             }
             RenderTarget input = index % 2 == 0 ? main : swap;
             RenderTarget output = index % 2 == 0 ? swap : main;
@@ -166,6 +175,8 @@ public final class DroneSignal {
                 pass.setUniform("BlurConfig", uniforms.currentBuffer());
                 pass.setUniform("InSampler", input.getColorTextureView(),
                         RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                pass.setUniform("DepthSampler", main.getDepthTextureView(),
+                        RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
                 pass.draw(3, 1, 0, 0);
             }
             uniforms.rotate();

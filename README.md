@@ -88,6 +88,8 @@ Both hulls have built-in sockets. Sneak and use the drone with no battery in the
 
 Equip in the head slot. The left map shows the linked recon drone, or the nearest reporting scout when on foot. Elevation boards also project the last five seconds of surface hits through obstructions. Cyan dots are below eye level and amber dots are above. Marked creatures get a movement arrow and a 1.5-second trail.
 
+Fit a **Gaussian Splatting Module** after enabling Elevation Survey on a scout. The goggles build false-color contours from repeated surface hits and retain them for up to three minutes. The camera keeps full color within three blocks but drops to three low-contrast grays beyond four. Update both client and server for protocol 9.
+
 ## Battery
 
 - **Copper Battery** — 25% (about 2.5 minutes)

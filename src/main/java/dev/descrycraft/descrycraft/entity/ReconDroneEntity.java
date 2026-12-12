@@ -1786,9 +1786,11 @@ public class ReconDroneEntity extends Entity {
             if (feed || pilot != null || wing || thrown || isFollowing() || tickCount % 40 == 0) {
                 var samples = survey.sample(serverLevel, this, feed);
                 if (feed) {
+                    boolean gaussian = hasModule(DroneModules.GAUSSIAN);
                     PacketDistributor.sendToPlayer(owner, new GogglePayload(serverLevel.dimension().identifier(),
                             getId(), blockPosition(), hasModule(DroneModules.SURVEY), samples,
-                            marked.keySet().stream().limit(32).toList()));
+                            marked.keySet().stream().limit(32).toList(), gaussian,
+                            gaussian ? survey.splats(serverLevel, this) : List.of()));
                 }
             }
         }

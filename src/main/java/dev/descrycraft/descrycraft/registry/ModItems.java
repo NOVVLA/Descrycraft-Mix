@@ -56,6 +56,8 @@ public final class ModItems {
             p -> new DroneModuleItem(p, DroneModules.SLING, 0), () -> new Item.Properties().stacksTo(16));
     public static final DeferredItem<DroneModuleItem> SURVEY = ITEMS.registerItem("survey",
             p -> new DroneModuleItem(p, DroneModules.SURVEY, 0), () -> new Item.Properties().stacksTo(16));
+    public static final DeferredItem<DroneModuleItem> GAUSSIAN_MODULE = ITEMS.registerItem("gaussian_module",
+            p -> new DroneModuleItem(p, DroneModules.GAUSSIAN, DroneModules.SURVEY), () -> new Item.Properties().stacksTo(16));
 
     public static final DeferredItem<DroneModuleItem> GIMBAL_MODULE =
             ITEMS.registerItem("gimbal_module", properties -> new DroneModuleItem(properties,

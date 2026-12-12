@@ -18,7 +18,8 @@ public final class JetCheck {
     public static void run(ServerLevel level, net.minecraft.server.level.ServerPlayer pilot) {
         var origin = new Vec3(8, 200, 8);
         pilot.setPos(origin);
-        var packet = new dev.descrycraft.descrycraft.network.DroneMovePayload(7, 1, 2, 3, 90, 45, 0, (byte) -1);
+        var packet = new dev.descrycraft.descrycraft.network.DroneMovePayload(7, 1, 2, 3, 90, 45, 0,
+                (byte) -1, (byte) 70, (byte) 144);
         var buffer = io.netty.buffer.Unpooled.buffer();
         try {
             var codec = dev.descrycraft.descrycraft.network.DroneMovePayload.STREAM_CODEC;

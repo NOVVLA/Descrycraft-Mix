@@ -50,9 +50,10 @@ public final class DroneModules {
     public static final int SLING = 8192;
     public static final int BROADCAST = 16384;
     public static final int JET = 32768;
+    public static final int GAUSSIAN = 65536;
     public static final int JET_LIFE = 6000 * 10;
     public static final int PAYLOADS = HIGH_EXPLOSIVE | SMOKE;
-    public static final int RECON_ONLY = SURVEY | GIMBAL | RECON_BOOST | ALERT_RADAR | CONTAINER_MARKER;
+    public static final int RECON_ONLY = GAUSSIAN | SURVEY | GIMBAL | RECON_BOOST | ALERT_RADAR | CONTAINER_MARKER;
 
     public static boolean supports(boolean attack, int flag) {
         return Integer.bitCount(flag) == 1 && has(ALL, flag) && !has(flag, attack ? RECON_ONLY : PAYLOADS);
@@ -60,6 +61,7 @@ public final class DroneModules {
 
     public static int running(int installed, int off, boolean attack) {
         int active = installed & ALL & ~off & (attack ? ~RECON_ONLY : ~PAYLOADS);
+        if (!has(active, SURVEY)) active &= ~GAUSSIAN;
         // Malformed old stacks never combine effects.
         return has(active, SMOKE) ? active & ~HIGH_EXPLOSIVE : active;
     }
@@ -71,7 +73,7 @@ public final class DroneModules {
      * client, and the drone's tooltip walks the fitted bits. Both used to spell the flags out by
      * hand, which silently drops a new module the moment one is added - so they read this instead.
      */
-    public static final int ALL = BROADCAST | JET | SURVEY | SLING | PAYLOADS | GIMBAL | SIGNAL_MK1 | SIGNAL_MK2 | SPEED
+    public static final int ALL = BROADCAST | JET | GAUSSIAN | SURVEY | SLING | PAYLOADS | GIMBAL | SIGNAL_MK1 | SIGNAL_MK2 | SPEED
             | RECON_BOOST | ALERT_RADAR | CONTAINER_MARKER | FOLLOW;
 
     /**
@@ -82,7 +84,7 @@ public final class DroneModules {
      * lookup below. It matches the creative tab's order, so a drone's tooltip lists its modules in
      * the same sequence the player picked them up in.
      */
-    public static final int[] FLAGS = {SURVEY, SLING, HIGH_EXPLOSIVE, SMOKE, GIMBAL, RECON_BOOST, CONTAINER_MARKER, ALERT_RADAR,
+    public static final int[] FLAGS = {SURVEY, GAUSSIAN, SLING, HIGH_EXPLOSIVE, SMOKE, GIMBAL, RECON_BOOST, CONTAINER_MARKER, ALERT_RADAR,
             SIGNAL_MK1, SIGNAL_MK2, SPEED, FOLLOW, BROADCAST, JET};
 
     private DroneModules() {
@@ -141,6 +143,7 @@ public final class DroneModules {
     }
 
     public static void install(ItemStack stack, int flag) {
+        if (flag == GAUSSIAN && !has(activeOf(stack), SURVEY)) return;
         if (supports(attackHull(stack), flag) && !(has(flag, PAYLOADS) && has(of(stack), PAYLOADS))) {
             set(stack, of(stack) | flag);
         }
@@ -157,7 +160,8 @@ public final class DroneModules {
 
     public static boolean canRemove(int installed, int flag) {
         return Integer.bitCount(flag) == 1 && has(ALL, flag) && has(installed, flag)
-                && !(flag == SIGNAL_MK1 && has(installed, SIGNAL_MK2));
+                && !(flag == SIGNAL_MK1 && has(installed, SIGNAL_MK2))
+                && !(flag == SURVEY && has(installed, GAUSSIAN));
     }
 
     public static ItemStack remove(ItemStack stack, int flag) {
@@ -201,6 +205,7 @@ public final class DroneModules {
     public static ItemStack moduleStack(int flag) {
         return switch (flag) {
             case SURVEY -> new ItemStack(ModItems.SURVEY.get());
+            case GAUSSIAN -> new ItemStack(ModItems.GAUSSIAN_MODULE.get());
             case SLING -> new ItemStack(ModItems.SLING.get());
             case HIGH_EXPLOSIVE -> new ItemStack(ModItems.HIGH_EXPLOSIVE.get());
             case SMOKE -> new ItemStack(ModItems.SMOKE.get());

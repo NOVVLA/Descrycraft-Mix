@@ -41,7 +41,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public final class ModNetwork {
-    public static final String VERSION = "8";
+    public static final String VERSION = "9";
 
     private ModNetwork() {
     }
@@ -371,6 +371,9 @@ public final class ModNetwork {
         // to buy speed, because MAX_STEP bounds a single packet rather than the packet rate.
         if (!drone.claimMoveSlot(drone.tickCount)) {
             return;
+        }
+        if (drone.hasModule(DroneModules.GAUSSIAN)) {
+            drone.survey.setLens(Byte.toUnsignedInt(payload.verticalFov()), Byte.toUnsignedInt(payload.aspect64()) / 64.0);
         }
 
         if (drone.jet()) {

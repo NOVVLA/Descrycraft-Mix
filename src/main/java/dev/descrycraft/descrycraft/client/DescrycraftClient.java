@@ -94,6 +94,7 @@ public final class DescrycraftClient {
     private static void registerPipelines(RegisterRenderPipelinesEvent event) {
         event.registerPipeline(DroneSignal.PIPELINE);
         event.registerPipeline(DroneNoise.PIPELINE);
+        event.registerPipeline(SplatOverlay.PIPELINE);
     }
 
     /**

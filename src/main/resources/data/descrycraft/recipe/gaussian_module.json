@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" A ", "RLR", " Q "],
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "R": "minecraft:redstone",
+    "L": "minecraft:spyglass",
+    "Q": "minecraft:quartz"
+  },
+  "result": {"id": "descrycraft:gaussian_module", "count": 1}
+}

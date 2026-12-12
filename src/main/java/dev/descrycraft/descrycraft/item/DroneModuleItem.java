@@ -38,6 +38,7 @@ public class DroneModuleItem extends Item {
     public boolean canInstallOn(ItemStack drone) {
         int installed = DroneModules.of(drone);
         return DroneModules.supports(DroneModules.attackHull(drone), this.flag)
+                && (this.flag != DroneModules.GAUSSIAN || DroneModules.has(DroneModules.activeOf(drone), DroneModules.SURVEY))
                 && !(DroneModules.has(this.flag, DroneModules.PAYLOADS) && DroneModules.has(installed, DroneModules.PAYLOADS))
                 && (installed & this.flag) == 0 && (installed & this.requires) == this.requires;
     }

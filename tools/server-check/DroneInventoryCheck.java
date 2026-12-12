@@ -123,11 +123,24 @@ public final class DroneInventoryCheck {
         inv.setItem(29, new ItemStack(ModItems.SURVEY.get(), 2));
         check(bench.drones().equals(java.util.List.of(3, 6)), "Bench inventory");
         int install = ModuleWorkbenchMenu.button(3, DroneModules.SURVEY, false);
+        inv.setItem(30, new ItemStack(ModItems.GAUSSIAN_MODULE.get()));
+        int splat = ModuleWorkbenchMenu.button(3, DroneModules.GAUSSIAN, false);
+        check(!bench.clickMenuButton(player, splat) && !inv.getItem(30).isEmpty(), "Missing elevation accepted");
         check(!bench.clickMenuButton(player, ModuleWorkbenchMenu.button(6, DroneModules.SURVEY, false)),
                 "Bench accepted wrong hull");
         check(bench.clickMenuButton(player, install) && !bench.clickMenuButton(player, install)
                 && DroneModules.of(inv.getItem(3)) == DroneModules.SURVEY && inv.getItem(29).getCount() == 1,
                 "Duplicate install or lost board");
+        DroneModules.setOff(inv.getItem(3), DroneModules.SURVEY);
+        check(!bench.clickMenuButton(player, splat), "Disabled survey accepted");
+        DroneModules.setOff(inv.getItem(3), 0);
+        check(bench.clickMenuButton(player, splat) && inv.getItem(30).isEmpty()
+                && DroneModules.activeOf(inv.getItem(3)) == (DroneModules.SURVEY | DroneModules.GAUSSIAN)
+                && !bench.clickMenuButton(player, ModuleWorkbenchMenu.button(3, DroneModules.SURVEY, true)),
+                "Gaussian install or prerequisite removal");
+        check(DroneModules.pruneUnsatisfied(DroneModules.GAUSSIAN) == 0, "Orphaned splats still active");
+        check(bench.clickMenuButton(player, ModuleWorkbenchMenu.button(3, DroneModules.GAUSSIAN, true))
+                && inv.countItem(ModItems.GAUSSIAN_MODULE.get()) == 1, "Gaussian refund");
         check(bench.clickMenuButton(player, ModuleWorkbenchMenu.button(3, DroneModules.SURVEY, true))
                 && inv.countItem(ModItems.SURVEY.get()) == 2, "Bench refund");
         ItemStack jet = new ItemStack(ModItems.JET_MODULE.get());
@@ -248,8 +261,21 @@ public final class DroneInventoryCheck {
                 && p.point().z == wall.getZ()), "Missing vertical surface");
         check(points.stream().noneMatch(p -> p.pos().equals(wall.south()) || p.pos().equals(origin.below())),
                 "Survey mapped a hidden block");
+        check(scout.survey.splats(level, scout).isEmpty(), "Ordinary elevation received splats");
+        int previous = scout.getModules();
+        scout.setModules(previous | DroneModules.GAUSSIAN);
+        scout.setModulesOff(DroneModules.SURVEY);
+        check(scout.survey.splats(level, scout).isEmpty(), "Disabled prerequisite produced splats");
+        scout.setModulesOff(0);
+        var hits = scout.survey.splats(level, scout);
+        check(hits.size() <= GogglePayload.MAX_SPLATS
+                && hits.stream().anyMatch(h -> h.focused() && h.full() && h.pos().equals(wall)
+                    && h.point().z == wall.getZ())
+                && hits.stream().noneMatch(h -> h.pos().equals(wall.south()) || h.pos().equals(origin.below())),
+                "Gaussian first surface or budget");
+        dev.descrycraft.descrycraft.client.SplatHistoryCheck.run();
         var feed = new GogglePayload(level.dimension().identifier(), scout.getId(), scout.blockPosition(),
-                true, points, java.util.List.of(2, 5));
+                true, points, java.util.List.of(2, 5), true, hits);
         var wire = io.netty.buffer.Unpooled.buffer();
         try {
             GogglePayload.STREAM_CODEC.encode(wire, feed);
@@ -259,6 +285,38 @@ public final class DroneInventoryCheck {
         }
         level.removeBlock(wall, false);
         level.removeBlock(wall.south(), false);
+        var cow = EntityTypes.COW.create(level, EntitySpawnReason.COMMAND);
+        cow.setPos(center.add(0, 2.5, 3));
+        check(level.addFreshEntity(cow), "Could not place moving sample");
+        check(scout.survey.splats(level, scout).stream().anyMatch(h -> h.living() && h.focused()),
+                "Missing living return");
+        cow.discard();
+        var eyeBlock = BlockPos.containing(scout.getEyePosition());
+        var far = eyeBlock.above(32);
+        var near = eyeBlock.above(2);
+        level.setBlockAndUpdate(far, Blocks.STONE.defaultBlockState());
+        scout.setXRot(90);
+        check(scout.survey.splats(level, scout).stream().noneMatch(h -> h.pos().equals(far)),
+                "Rear sweep exceeded its range");
+        scout.setXRot(-90);
+        var distant = scout.survey.splats(level, scout);
+        long farHits = distant.stream().filter(h -> h.pos().equals(far) && h.focused()).count();
+        check(farHits > 0, "Forward sweep did not reach 32 blocks");
+        level.setBlockAndUpdate(near, Blocks.STONE.defaultBlockState());
+        var adjacent = scout.survey.splats(level, scout);
+        check(adjacent.stream().filter(h -> h.pos().equals(near)).count() > farHits
+                && adjacent.stream().noneMatch(h -> h.pos().equals(far)), "Wrong density or occlusion");
+        level.removeBlock(near, false);
+        level.removeBlock(far, false);
+        for (var direction : net.minecraft.core.Direction.values())
+            level.setBlockAndUpdate(eyeBlock.relative(direction), Blocks.STONE.defaultBlockState());
+        var sphere = scout.survey.splats(level, scout);
+        check(sphere.stream().filter(h -> !h.focused()).map(h -> h.pos()).distinct().count() == 6,
+                "Spherical sweep missed an axis");
+        for (var direction : net.minecraft.core.Direction.values()) level.removeBlock(eyeBlock.relative(direction), false);
+        scout.setXRot(0);
+        scout.setModules(previous);
+        System.out.println("Verified Gaussian dependency, visibility, living returns, history and wire format");
         System.out.println("Verified goggle ground, wall samples, occlusion and codec");
         scout.survey.sample(level, scout);
         check(scout.survey.snapshot().tiles().stream().anyMatch(t -> t.pos().equals(origin)), "Missing elevation");

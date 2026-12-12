@@ -2,14 +2,16 @@
 #extension GL_ARB_separate_shader_objects : require
 
 uniform sampler2D InSampler;
+uniform sampler2D DepthSampler;
 layout(std140) uniform BlurConfig {
     vec4 Parameters;
     vec4 Link;
+    vec4 Lens;
 };
 layout(location = 0) in vec2 texCoord;
 layout(location = 0) out vec4 fragColor;
 
-void main() {
+void signalPass() {
     if (Link.w < 0.0) {
         fragColor = texture(InSampler, texCoord);
         return;
@@ -74,4 +76,16 @@ void main() {
         sum += texture(InSampler, clamp(texCoord + stepUv * float(i), vec2(0.0), vec2(1.0)));
     }
     fragColor = sum / float(radius * 2 + 1);
+}
+
+void main() {
+    signalPass();
+    if (Lens.x <= 0.0) return;
+    // 26.3 uses reversed depth (1 at the near plane, 0 at the far plane).
+    float depth = texture(DepthSampler, texCoord).r;
+    float z = Lens.x * Lens.y / mix(Lens.x, Lens.y, depth);
+    float distanceToLens = z * length(vec3((texCoord * 2.0 - 1.0) * Lens.zw, 1.0));
+    float luminance = dot(fragColor.rgb, vec3(0.299, 0.587, 0.114));
+    float gray = 0.16 + 0.045 * floor(clamp(luminance, 0.0, 0.999) * 3.0);
+    fragColor.rgb = mix(fragColor.rgb, vec3(gray), smoothstep(3.0, 4.0, distanceToLens));
 }
