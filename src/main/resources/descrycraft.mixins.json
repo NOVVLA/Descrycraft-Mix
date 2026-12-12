@@ -1,6 +1,11 @@
 {
   "required": true,
   "package": "dev.descrycraft.descrycraft.mixin",
-  "mixins": ["ChunkMapMixin", "TrackedEntityMixin", "PlayerChunkSenderMixin"],
+  "mixins": [
+    "ChunkMapMixin", "TrackedEntityMixin", "PlayerChunkSenderMixin",
+    "SmokeMobMixin", "SmokeNodeMixin", "SmokeMovementMixin",
+    "SmokeBrainMixin", "SmokeBrainProviderMixin", "SmokeWardenMixin",
+    "SmokeDragonMixin", "SmokeStrafeMixin"
+  ],
   "injectors": { "defaultRequire": 1 }
 }

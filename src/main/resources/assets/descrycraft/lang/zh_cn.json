@@ -175,7 +175,7 @@
   "item.descrycraft.high_explosive": "高爆弹头",
   "item.descrycraft.high_explosive.desc": "自爆型专用 · 3 格内造成 80 点伤害，直击可破坏黑曜石或下界合金块",
   "item.descrycraft.smoke": "烟雾弹头",
-  "item.descrycraft.smoke.desc": "自爆型专用 · 释放持续 15 秒的浓烟，无直接伤害",
+  "item.descrycraft.smoke.desc": "自爆型专用 · 浓烟持续约 15 秒。玩家入烟脱离索敌，烟中生物停步，烟外生物绕行。",
   "effect.descrycraft.fragment_hit": "破片命中",
   "effect.descrycraft.suppressed": "压制",
   "hud.descrycraft.air": "空爆",

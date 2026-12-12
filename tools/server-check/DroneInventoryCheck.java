@@ -484,6 +484,7 @@ public final class DroneInventoryCheck {
             shot.discard();
             owner.discard();
         }
+        dev.descrycraft.descrycraft.server.SmokeAiCheck.run(level, player);
         level.setChunkForced(0, 0, false);
         System.out.println("Verified impact, cover and smoke volume");
         System.out.println("Verified drone inventory and module round trips");

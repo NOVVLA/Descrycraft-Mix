@@ -67,6 +67,7 @@ def boot(commands):
         assert "Verified jet throttle, wear, collision and broadcast range" in text, "Jet checks did not complete"
         assert "Verified stacked launch, sight, inventory, spacing and succession" in text, "Launch checks did not complete"
         assert "Verified impact, cover and smoke volume" in text, "Impact checks did not complete"
+        assert "Verified smoke PvE" in text, "Smoke PvE checks did not complete"
         assert "Encountered an unexpected exception" not in text, "Server crashed during test"
         assert "Error loading recipe" not in text, "A recipe failed to load"
         assert "Couldn't parse data file" not in text, "A data resource failed to load"

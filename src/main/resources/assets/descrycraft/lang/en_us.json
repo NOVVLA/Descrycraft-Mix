@@ -175,7 +175,7 @@
   "item.descrycraft.high_explosive": "High Explosive Warhead",
   "item.descrycraft.high_explosive.desc": "Attack only · 80 damage within 3 blocks. Direct hits break obsidian or netherite blocks.",
   "item.descrycraft.smoke": "Smoke Warhead",
-  "item.descrycraft.smoke.desc": "Attack only · Fills open space with dense smoke for 15 seconds. No damage.",
+  "item.descrycraft.smoke.desc": "Attack only · 15 seconds of smoke. Mobs lose players in smoke, stop inside it and avoid entering.",
   "effect.descrycraft.fragment_hit": "Fragment Hit",
   "effect.descrycraft.suppressed": "Suppression",
   "hud.descrycraft.air": "AIRBURST",
