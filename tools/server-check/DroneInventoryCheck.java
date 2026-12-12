@@ -92,6 +92,28 @@ public final class DroneInventoryCheck {
         check(DroneModules.of(inv.getItem(0)) == DroneModules.SPEED, "Missing item installed");
         inv.clearContent();
         System.out.println("Verified 200-tick fitting and cancellation");
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        check(player.getAbilities().instabuild, "Expected creative mode");
+        inv.setItem(0, DroneModules.droneStack(DroneModules.SPEED, true));
+        inv.setItem(1, new ItemStack(ModItems.SMOKE.get(), 2));
+        DroneFitting.start(player, request);
+        // A slot sync can replace the stack without changing its contents.
+        inv.setItem(0, inv.getItem(0).copy());
+        player.tickCount += 199;
+        DroneFitting.tick(fittingTick);
+        check(DroneModules.of(inv.getItem(0)) == DroneModules.SPEED, "Creative fitting completed early");
+        player.tickCount++;
+        DroneFitting.tick(fittingTick);
+        check(DroneModules.activeOf(inv.getItem(0)) == (DroneModules.SPEED | DroneModules.SMOKE)
+                && inv.getItem(1).getCount() == 2, "Creative fitting failed or consumed inventory");
+        DroneFitting.start(player, new FitRequest(0, 0));
+        DroneModules.setOff(inv.getItem(0), DroneModules.SPEED);
+        player.tickCount += 200;
+        DroneFitting.tick(fittingTick);
+        check(DroneModules.activeOf(inv.getItem(0)) == DroneModules.SMOKE, "Changed stack accepted");
+        inv.clearContent();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        System.out.println("Verified creative fitting and slot sync");
         var legacy = new ItemStack(ModItems.RECON_DRONE.get());
         legacy.set(ModDataComponents.DRONE_MODULES.get(), 3 | DroneModules.FOLLOW);
         check(DroneModules.attackHull(legacy) && DroneModules.of(legacy) == DroneModules.FOLLOW,

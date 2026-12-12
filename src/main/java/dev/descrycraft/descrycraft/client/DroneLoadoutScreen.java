@@ -1,5 +1,6 @@
 package dev.descrycraft.descrycraft.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import dev.descrycraft.descrycraft.entity.ReconDroneEntity;
@@ -857,7 +858,7 @@ public class DroneLoadoutScreen extends Screen {
         double mouseX = event.x();
         double mouseY = event.y();
         int button = event.button();
-        if (button != 0 && button != 1) {
+        if (button != InputConstants.MOUSE_BUTTON_LEFT && button != InputConstants.MOUSE_BUTTON_RIGHT) {
             return super.mouseClicked(event, doubleClick);
         }
         Minecraft minecraft = Minecraft.getInstance();
@@ -873,7 +874,7 @@ public class DroneLoadoutScreen extends Screen {
             if (!node.hitsSwitch(mouseX, mouseY) && !node.hitsPlate(mouseX, mouseY)) {
                 continue;
             }
-            if (button == 1) {
+            if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
                 if (DroneModules.canRemove(DroneModules.of(stack), node.flag())) {
                     ClientPacketDistributor.sendToServer(new DroneLoadoutPayload(
                             this.hand == InteractionHand.OFF_HAND, node.flag(), false, true));
@@ -884,7 +885,7 @@ public class DroneLoadoutScreen extends Screen {
             return true;
         }
         // 机体附近的空白也算拖动区：模型不是实心可点选的，只让"点中模型"才能拖太苛刻。
-        if (button == 0 && inBox(mouseX, mouseY)) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && inBox(mouseX, mouseY)) {
             this.dragging = true;
             this.lastDragX = mouseX;
             this.lastDragY = mouseY;
@@ -903,7 +904,7 @@ public class DroneLoadoutScreen extends Screen {
         double mouseX = event.x();
         double mouseY = event.y();
         int button = event.button();
-        if (this.dragging && button == 0) {
+        if (this.dragging && button == InputConstants.MOUSE_BUTTON_LEFT) {
             // 减号：屏幕坐标是"鼠标往右，画面跟着往右"，而机体的 yaw 是反着长的。
             // 用加号会变成"往右拖、模型往左转"，实机上手是反的。
             // 这里只推目标角，真正的转动在 stepRotation 里带惯性追上去。
@@ -921,7 +922,7 @@ public class DroneLoadoutScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         int button = event.button();
-        if (this.dragging && button == 0) {
+        if (this.dragging && button == InputConstants.MOUSE_BUTTON_LEFT) {
             // 只松手、不收速度：角速度留在 stepRotation 里，机体带着它继续滑一段。
             this.dragging = false;
             return true;

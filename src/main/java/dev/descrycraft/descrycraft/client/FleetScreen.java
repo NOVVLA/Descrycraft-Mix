@@ -1,5 +1,6 @@
 package dev.descrycraft.descrycraft.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.descrycraft.descrycraft.entity.SurfaceSurvey;
 import dev.descrycraft.descrycraft.network.DroneActionPayload;
 import dev.descrycraft.descrycraft.network.FleetPayload;
@@ -145,7 +146,7 @@ final class FleetScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != 0) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         double x = event.x() - left(), y = event.y() - top();
         if (data.stored() > 0 && y >= 201 && y < 221 && (x >= 129 && x < 210 || x >= 216 && x < 297)) {
             ClientPacketDistributor.sendToServer(new LaunchRequest(data.box(), x >= 216));

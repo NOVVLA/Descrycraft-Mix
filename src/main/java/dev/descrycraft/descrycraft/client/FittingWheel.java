@@ -1,5 +1,6 @@
 package dev.descrycraft.descrycraft.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.descrycraft.descrycraft.item.DroneModules;
 import dev.descrycraft.descrycraft.network.FitRequest;
 import dev.descrycraft.descrycraft.server.DroneFitting;
@@ -70,9 +71,9 @@ final class FittingWheel extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 1) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             onClose();
-        } else if (event.button() == 0 && minecraft.player != null) {
+        } else if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && minecraft.player != null) {
             int choice = FLAGS[selected];
             if (choice != current && DroneFitting.available(minecraft.player, choice)) {
                 ClientPacketDistributor.sendToServer(new FitRequest(slot, choice));

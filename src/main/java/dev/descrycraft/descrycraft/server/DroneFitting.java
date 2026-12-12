@@ -26,7 +26,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 @EventBusSubscriber(modid = Descrycraft.MOD_ID)
 public final class DroneFitting {
     public static final int DURATION = 200;
-    private record Job(int slot, ItemStack held, ItemStack snapshot, int flag, int start) {}
+    private record Job(int slot, ItemStack snapshot, int flag, int start) {}
     private static final Map<ServerPlayer, Job> JOBS = new IdentityHashMap<>();
 
     public static boolean eligible(ItemStack stack) {
@@ -64,7 +64,7 @@ public final class DroneFitting {
         if (!player.isAlive() || player.isSpectator() || player.isUsingItem()
                 || packet.slot() != player.getInventory().getSelectedSlot() || !eligible(held)
                 || !available(player, flag) || (DroneModules.activeOf(held) & DroneModules.PAYLOADS) == flag) return;
-        JOBS.put(player, new Job(packet.slot(), held, held.copy(), flag, player.tickCount));
+        JOBS.put(player, new Job(packet.slot(), held.copy(), flag, player.tickCount));
         PacketDistributor.sendToPlayer(player, new FitProgress(flag, 0));
     }
 
@@ -95,8 +95,8 @@ public final class DroneFitting {
         if (job == null) return;
         int elapsed = player.tickCount - job.start;
         boolean valid = player.isAlive() && !player.isSpectator() && !player.isUsingItem()
-                && job.slot == player.getInventory().getSelectedSlot() && player.getMainHandItem() == job.held
-                && ItemStack.matches(job.held, job.snapshot) && available(player, job.flag);
+                && job.slot == player.getInventory().getSelectedSlot()
+                && ItemStack.matches(player.getMainHandItem(), job.snapshot) && available(player, job.flag);
         if (valid && elapsed < DURATION) {
             if (elapsed > 0 && elapsed % 20 == 0) {
                 player.swing(InteractionHand.OFF_HAND, SwingAnimation.DEFAULT, true);
