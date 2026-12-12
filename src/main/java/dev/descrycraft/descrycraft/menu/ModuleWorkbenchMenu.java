@@ -142,6 +142,7 @@ public class ModuleWorkbenchMenu extends AbstractContainerMenu {
         // through the explicit count keeps the output at one no matter what the input claims.
         ItemStack fitted = drone.copyWithCount(1);
         DroneModules.install(fitted, board.flag());
+        if (board.flag() == DroneModules.JET) DroneModules.setJetWear(fitted, module.getDamageValue());
         if (!ItemStack.matches(fitted, this.result.getItem(0))) {
             this.result.setItem(0, fitted);
         }

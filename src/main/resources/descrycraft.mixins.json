@@ -1,0 +1,6 @@
+{
+  "required": true,
+  "package": "dev.descrycraft.descrycraft.mixin",
+  "mixins": ["ChunkMapMixin", "TrackedEntityMixin", "PlayerChunkSenderMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

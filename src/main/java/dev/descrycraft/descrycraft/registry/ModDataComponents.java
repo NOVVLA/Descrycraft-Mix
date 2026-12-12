@@ -84,6 +84,10 @@ public final class ModDataComponents {
                     .persistent(SurfaceSurvey.Log.CODEC)
                     .networkSynchronized(ByteBufCodecs.fromCodec(SurfaceSurvey.Log.CODEC)).build());
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> JET_WEAR =
+            DATA_COMPONENTS.register("jet_wear", () -> DataComponentType.<Integer>builder()
+                    .persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+
     private ModDataComponents() {
     }
 }

@@ -209,7 +209,10 @@ public final class DroneHud {
         if (showTelemetry) {
             drawTelemetry(graphics, minecraft.font, drone, range);
         }
-        if (showHints) {
+        if (showHints && drone.jet()) {
+            String keys = translate("hud.descrycraft.jet_keys");
+            readout(graphics, minecraft.font, (width - minecraft.font.width(keys)) / 2, height - 22, keys, TEXT);
+        } else if (showHints) {
             drawHints(graphics, minecraft.font, width, height,
                     drone.isAttackDrone() && !drone.isVehicle() && drone.hasBattery() ? chargeKeys(minecraft) : null,
                     drone.hasModule(DroneModules.GIMBAL));
@@ -602,6 +605,7 @@ public final class DroneHud {
         int charge = drone.batteryCharge();
         int seconds = charge * ReconDroneEntity.BATTERY_DRAIN_TICKS / 20;
         int bars = (int) Math.round(5 * Math.max(0, 1 - DroneSignal.amount(drone, range)));
+        if (drone.broadcast()) bars = Math.max(1, bars);
         String mode = translate(drone.isVehicle() ? "item.descrycraft.sling" : !drone.isAttackDrone() ? "hud.descrycraft.recon"
                 : drone.hasModule(DroneModules.SMOKE) ? "hud.descrycraft.smoke"
                 : drone.hasModule(DroneModules.HIGH_EXPLOSIVE) ? "hud.descrycraft.he" : "hud.descrycraft.air");
@@ -656,7 +660,11 @@ public final class DroneHud {
             String vertical = String.format(Locale.ROOT, "V/S  %+.1f", climb);
             readout(g, font, right - font.width(vertical), y + 15, vertical, TEXT);
         }
-        if (drone.hasModule(DroneModules.GIMBAL)) {
+        if (drone.jet()) {
+            String info = Component.translatable("hud.descrycraft.jet", drone.throttle() * 10,
+                    100 - drone.jetWear() * 100 / DroneModules.JET_LIFE).getString();
+            readout(g, font, 14, y + 15, info, accent);
+        } else if (drone.hasModule(DroneModules.GIMBAL)) {
             String lens = translate("hud.descrycraft.lens") + "  " + optics.magnification() + "×  "
                     + Math.round(-Math.clamp(drone.getXRot() + optics.pitch(), -90F, 90F)) + "°";
             readout(g, font, 14, y + 15, lens, TEXT);

@@ -29,7 +29,7 @@ Recon drones have cyan lights. Attack drones have red lights.
 
 ## Features (the drone)
 
-- One deployed drone per player.
+- Up to eight deployed drones per player by default.
 - Remote piloting: first-person camera, HUD with position, range, hull and key hints.
 - Signal model: the picture degrades with distance; 64 blocks of leash by default, extended by
   signal modules.
@@ -40,6 +40,16 @@ Recon drones have cyan lights. Attack drones have red lights.
   runs. Charge lives on the item.
 - Recon and attack drones are crafted separately. Boards cannot change the airframe.
 - Client visuals: signal blur, HUD; shaders live in `assets/descrycraft/shaders/`.
+
+## Jet flight and broadcast control
+
+Both airframes accept either board at the Module Workbench. Crafting a Jet Module consumes a Broadcast Control Module and includes its functionality. Fit broadcast alone to keep the usual flight controls.
+
+With a battery and an active jet, right-click to launch along your line of sight at 40% throttle and enter first person. Steer with the mouse. Hold Space to increase throttle or Shift to decrease it. Release to hold the setting. Zero throttle hovers. WASD, rolls and gimbal free look are disabled during jet flight. Leaves are safe to fly through. Solid impacts destroy the airframe.
+
+Full throttle lasts 6,000 game ticks (five minutes at 20 TPS). Lower throttle reduces wear proportionally. Hovering only drains the battery. The jet breaks at zero durability and the drone recalls automatically if outside its remaining control range.
+
+Broadcast control reaches 1,024 blocks. The picture stays clear through 32 blocks and degrades to 256 colours and about eight interlaced pictures per second at 128 blocks. The HUD and controls update independently.
 
 ## Default controls
 

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "RCR",
+    " G "
+  ],
+  "key": {
+    "A": "minecraft:lightning_rod",
+    "R": "minecraft:repeater",
+    "C": "descrycraft:signal_module_mk2",
+    "G": "minecraft:gold_ingot"
+  },
+  "result": {
+    "id": "descrycraft:broadcast_module",
+    "count": 1
+  }
+}

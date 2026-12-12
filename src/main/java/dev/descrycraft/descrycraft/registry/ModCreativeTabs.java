@@ -32,6 +32,8 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.SIGNAL_MODULE_MK1.get());
                         output.accept(ModItems.SIGNAL_MODULE_MK2.get());
                         output.accept(ModItems.SPEED_MODULE.get());
+                        output.accept(ModItems.BROADCAST_MODULE.get());
+                        output.accept(ModItems.JET_MODULE.get());
                         output.accept(ModItems.FOLLOW_MODULE.get());
                         output.accept(ModItems.GIMBAL_MODULE.get());
                         output.accept(ModItems.REMOTE.get());

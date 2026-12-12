@@ -61,6 +61,7 @@ def boot(commands):
         assert process.returncode == 0, f"Server exited with {process.returncode}"
         assert started, "Server never completed startup"
         text = "".join(log)
+        assert "Verified jet throttle, wear, collision and broadcast range" in text, "Jet checks did not complete"
         assert "Verified stacked launch, sight, inventory, spacing and succession" in text, "Launch checks did not complete"
         assert "Verified impact, cover and smoke volume" in text, "Impact checks did not complete"
         assert "Encountered an unexpected exception" not in text, "Server crashed during test"

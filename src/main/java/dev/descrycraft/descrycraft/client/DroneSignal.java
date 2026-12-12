@@ -39,10 +39,13 @@ public final class DroneSignal {
     private static RenderTarget swap;
     private static int cachedDrone = -1;
     private static int cachedTick;
+    private static int broadcastDrone = -1;
+    private static long lastScan;
+    private static double phase;
     private static float MAX_RADIUS = 6.0F;
     public static final double NO_BATTERY_SEVERITY = 1.8D;
 
-    private record Frame(float radius, float radialBlur, float loss, float tube, int droneId, int tick) {}
+    private record Frame(float radius, float radialBlur, float loss, float tube, float broadcast, int droneId, int tick) {}
 
     private DroneSignal() {}
 
@@ -61,6 +64,10 @@ public final class DroneSignal {
         if (!drone.hasBattery()) {
             return NO_BATTERY_SEVERITY;
         }
+        if (drone.broadcast()) {
+            // Half the remaining clarity every 20 blocks, with a stable floor from 128 onwards.
+            return Math.clamp((1 - Math.pow(0.5, (range - 32) / 20)) / (1 - Math.pow(0.5, 4.8)), 0, 1);
+        }
         double onset = drone.staticOnset();
         double end = drone.linkRange() * (drone.isAttackDrone() ? 0.80D : 1.0D);
         double span = end - onset;
@@ -71,6 +78,7 @@ public final class DroneSignal {
     }
 
     static double visualLoss(ReconDroneEntity drone, double range) {
+        if (drone.broadcast()) return 0; // No analog snow, dropout or audio hiss.
         double loss = amount(drone, range);
         return drone.hasBattery() ? loss * DroneController.effects() : loss;
     }
@@ -84,9 +92,9 @@ public final class DroneSignal {
             double distance = Math.sqrt(drone.distanceToSqr(minecraft.player));
             float loss = (float) visualLoss(drone, distance);
             // Keep the monochrome penalty independent of animated noise and comfort options.
-            float tube = drone.isAttackDrone() && drone.hasBattery() ? (float) amount(drone, distance) : 0.0F;
+            float tube = !drone.broadcast() && drone.isAttackDrone() && drone.hasBattery() ? (float) amount(drone, distance) : 0.0F;
             frame = new Frame(MAX_RADIUS * loss, DroneShake.radialBlur(),
-                    drone.hasBattery() ? loss : 0.0F, tube, drone.getId(), drone.tickCount);
+                    drone.hasBattery() ? loss : 0.0F, tube, drone.broadcast() ? (float) amount(drone, distance) : 0, drone.getId(), drone.tickCount);
         }
         state.setRenderData(FRAME, frame);
     }
@@ -97,7 +105,8 @@ public final class DroneSignal {
             release();
             return;
         }
-        if (frame.tube() <= 0.0F && frame.loss() < 0.12F
+        if (frame.broadcast() <= 0) broadcastDrone = -1;
+        if (frame.broadcast() <= 0 && frame.tube() <= 0.0F && frame.loss() < 0.12F
                 && frame.radius() < 0.5F && frame.radialBlur() <= 0.001F) {
             cachedDrone = -1;
             return;
@@ -114,25 +123,38 @@ public final class DroneSignal {
                     main.getColorTexture().getFormat(), null);
         }
 
+        // Keep the prior field in swap. Only the newly swept pixels are written this frame.
+        boolean digital = frame.broadcast() > 0;
+        long now = System.nanoTime();
+        double advance = digital ? (now - lastScan) * 1e-9 * (16 + 104 * Math.pow(1 - frame.broadcast(), 2)) : 0;
+        float span = broadcastDrone == frame.droneId() ? (float) Math.clamp(advance, 0, 2) : 2;
+        if (digital) {
+            phase = (phase + span) % 2;
+            lastScan = now;
+            broadcastDrone = frame.droneId();
+        }
+
         // Pass six leaves a clean feed in swap. Briefly repeat it under the live noise overlay.
         int age = frame.tick() - cachedTick;
         int last = RADIUS_SCALES.length - 1;
         boolean freeze = frame.loss() > 0.72F && frame.radialBlur() <= 0.001F
                 && frame.droneId() == cachedDrone && age >= 0 && age <= 3 && frame.tick() % 37 < 3;
         // Each pass owns a ring buffer so eight draws cannot overwrite each other's uniforms.
-        for (int index = freeze ? last : 0; index < RADIUS_SCALES.length; index++) {
+        for (int index = digital ? last - 1 : freeze ? last : 0; index < RADIUS_SCALES.length; index++) {
             if (UNIFORMS[index] == null) {
                 UNIFORMS[index] = new MappableRingBuffer(() -> "Descrycraft BlurConfig",
                         GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, 32);
             }
             MappableRingBuffer uniforms = UNIFORMS[index];
             float radius = frame.radius() * RADIUS_SCALES[index];
-            float radial = index >= 6 ? frame.radialBlur() * (index == 6 ? 1.0F : 0.5F) : 0.0F;
+            float radial = !digital && index >= 6 ? frame.radialBlur() * (index == 6 ? 1.0F : 0.5F) : 0.0F;
             try (var mapped = uniforms.currentBuffer().map(false, true)) {
                 Std140Builder.intoBuffer(mapped.data()).putVec4(radius,
                         index % 2 == 0 ? 1.0F : 0.0F, index % 2 == 0 ? 0.0F : 1.0F, radial)
-                        .putVec4(index == last ? frame.loss() : 0.0F, frame.tick() % 12000,
-                                index == last ? frame.tube() : 0.0F, 0.0F);
+                        .putVec4(digital ? (float) phase : index == last ? frame.loss() : 0.0F,
+                                digital ? span : frame.tick() % 12000,
+                                index == last ? frame.tube() : 0.0F,
+                                digital ? (index == last ? -1 : frame.broadcast()) : 0);
             }
             RenderTarget input = index % 2 == 0 ? main : swap;
             RenderTarget output = index % 2 == 0 ? swap : main;
@@ -155,6 +177,7 @@ public final class DroneSignal {
     }
 
     private static void release() {
+        broadcastDrone = -1;
         cachedDrone = -1;
         if (swap != null) {
             swap.destroyBuffers();

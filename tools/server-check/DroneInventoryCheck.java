@@ -170,6 +170,7 @@ public final class DroneInventoryCheck {
         long deadline = System.nanoTime() + 15_000_000_000L;
         event.getServer().managedBlock(() -> level.isPositionEntityTicking(origin) || System.nanoTime() > deadline);
         check(level.isPositionEntityTicking(origin), "Test chunk not ticking");
+        dev.descrycraft.descrycraft.entity.JetCheck.run(level, player);
         var drone = ModEntities.ATTACK_DRONE.get().create(level, EntitySpawnReason.COMMAND);
         drone.setBattery(new ItemStack(ModItems.COPPER_BATTERY.get()));
         var center = new net.minecraft.world.phys.Vec3(8.5, 100.5, 8.5);

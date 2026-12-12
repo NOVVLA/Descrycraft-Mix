@@ -72,6 +72,13 @@ public final class ModItems {
             ITEMS.registerItem("signal_module_mk2", properties -> new DroneModuleItem(properties,
                     DroneModules.SIGNAL_MK2, DroneModules.SIGNAL_MK1), () -> new Item.Properties().stacksTo(16));
 
+    public static final DeferredItem<DroneModuleItem> BROADCAST_MODULE =
+            ITEMS.registerItem("broadcast_module", p -> new DroneModuleItem(p, DroneModules.BROADCAST, 0),
+                    () -> new Item.Properties().stacksTo(16));
+    public static final DeferredItem<DroneModuleItem> JET_MODULE =
+            ITEMS.registerItem("jet_module", p -> new DroneModuleItem(p, DroneModules.JET, 0),
+                    () -> new Item.Properties().durability(DroneModules.JET_LIFE));
+
     /** Governor removal: the cruise ceiling stops being the airframe's limit. */
     public static final DeferredItem<DroneModuleItem> SPEED_MODULE =
             ITEMS.registerItem("speed_module", properties -> new DroneModuleItem(properties,

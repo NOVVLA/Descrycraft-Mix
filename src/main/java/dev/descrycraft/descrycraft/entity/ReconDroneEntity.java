@@ -607,6 +607,10 @@ public class ReconDroneEntity extends Entity {
     private int throwTicks;
     private int scanTimer;
     /** Ticks since the last unit of charge was burned. Server side only. */
+    private static final EntityDataAccessor<Integer> JET_WEAR =
+            SynchedEntityData.defineId(ReconDroneEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> THROTTLE =
+            SynchedEntityData.defineId(ReconDroneEntity.class, EntityDataSerializers.INT);
     private int batteryTimer;
     /** Ticks of immunity left after the last hit. Server side only. */
     private int hurtCooldown;
@@ -834,6 +838,8 @@ public class ReconDroneEntity extends Entity {
         builder.define(DATA_HEALTH, MAX_HEALTH);
         builder.define(DATA_LEGACY_HULL, false);
         builder.define(DATA_MODULES, 0);
+        builder.define(JET_WEAR, 0);
+        builder.define(THROTTLE, 0);
         builder.define(DATA_MODULES_OFF, 0);
         builder.define(DATA_CHARGING, false);
         // The axis is only meaningful while a run is up, but it is defined unconditionally so the
@@ -859,6 +865,7 @@ public class ReconDroneEntity extends Entity {
         this.entityData.set(DATA_LEGACY_HULL, input.getBooleanOr("LegacyAttackHull",
                 DroneModules.has(saved, DroneModules.LEGACY_ATTACK)));
         this.setModules(saved);
+        entityData.set(JET_WEAR, Math.clamp(input.getIntOr("JetWear", 0), 0, DroneModules.JET_LIFE - 1));
         this.setModulesOff(input.getIntOr("ModulesOff", 0));
         // The pack, with however much charge was left in it.
         swarm.read(input);
@@ -876,6 +883,7 @@ public class ReconDroneEntity extends Entity {
         swarm.write(output);
         output.putFloat("Health", this.getHealth());
         output.putBoolean("LegacyAttackHull", this.entityData.get(DATA_LEGACY_HULL));
+        output.putInt("JetWear", jetWear());
         output.putInt("Modules", this.getModules());
         output.putInt("ModulesOff", this.getModulesOff());
         ItemStack battery = this.getBattery();
@@ -917,6 +925,10 @@ public class ReconDroneEntity extends Entity {
     }
 
     public void setPilotId(int id) {
+        if (id < 0) {
+            entityData.set(THROTTLE, 0);
+            BroadcastView.end(this);
+        }
         this.entityData.set(DATA_PILOT_ID, id);
     }
 
@@ -991,6 +1003,7 @@ public class ReconDroneEntity extends Entity {
      * the server decides where the leash snaps from the same one.
      */
     public double linkRange() {
+        if (broadcast()) return 1024;
         double range = LINK_RANGE;
         if (this.hasModule(DroneModules.SIGNAL_MK1)) {
             range += SIGNAL_RANGE_PER_TIER;
@@ -1045,6 +1058,7 @@ public class ReconDroneEntity extends Entity {
 
     /** The gimbal restores the full configured clear-video window on recon drones. */
     public double staticOnset() {
+        if (broadcast()) return 32;
         if (LINK_RANGE <= 0.0D) {
             return STATIC_ONSET;
         }
@@ -1063,11 +1077,12 @@ public class ReconDroneEntity extends Entity {
      * quietly stop finding boosted drones.
      */
     public static double maxLinkRange() {
-        return LINK_RANGE + 2.0D * SIGNAL_RANGE_PER_TIER;
+        return Math.max(1024, LINK_RANGE + 2.0D * SIGNAL_RANGE_PER_TIER);
     }
 
     /** Manual cruise in blocks per tick. A fitted speed board always raises the ceiling. */
     public double flightSpeed() {
+        if (jet()) return Math.max(3.6, Math.max(SPEED_MODULE_SPEED, FLIGHT_SPEED * 1.2) * 3.5);
         double base = Math.max(0.45D, FLIGHT_SPEED);
         if (this.hasModule(DroneModules.SPEED)) {
             base = Math.max(base * 1.20D, SPEED_MODULE_SPEED);
@@ -1137,6 +1152,7 @@ public class ReconDroneEntity extends Entity {
     public ItemStack toStack() {
         ItemStack stack = DroneModules.droneStack(this.getModules(), isAttackDrone());
         DroneModules.setOff(stack, this.getModulesOff());
+        DroneModules.setJetWear(stack, jetWear());
         ReconDroneItem.setBattery(stack, this.getBattery());
         if (!isAttackDrone()) {
             var log = survey.snapshot();
@@ -1544,7 +1560,7 @@ public class ReconDroneEntity extends Entity {
             public boolean interpolateTo(@Nullable PositionPath position, float yRot, float xRot, boolean hasRotation) {
                 if (ReconDroneEntity.this.level().isClientSide()
                         && ReconDroneEntity.this.getId() == DroneControlState.pilotedDroneId) {
-                    if (ReconDroneEntity.this.isCharging() && position != null) {
+                    if ((isCharging() || jet()) && position != null) {
                         ReconDroneEntity.this.chargeTarget = position.endPosition();
                         ReconDroneEntity.this.chargeTargetSet = true;
                     }
@@ -1575,7 +1591,7 @@ public class ReconDroneEntity extends Entity {
     private void clientTick() {
         if (this.getId() == DroneControlState.pilotedDroneId) {
             this.setDeltaMovement(Vec3.ZERO);
-            if (this.isCharging()) {
+            if (this.isCharging() || jet()) {
                 this.chaseChargeEcho();
             } else {
                 this.chargeTargetSet = false;
@@ -1693,6 +1709,7 @@ public class ReconDroneEntity extends Entity {
         }
         if (pilot != null) {
             this.holdPilot(pilot);
+            if (broadcast() || BroadcastView.isCamera(pilot, this)) BroadcastView.refresh(pilot, this);
         }
 
         // 电量表一直在走，冲刺期间也走 —— 冲刺只是把"耗尽之后怎么办"往后推，不是把表停了。
@@ -1716,7 +1733,13 @@ public class ReconDroneEntity extends Entity {
         }
 
         boolean wing = swarm.fly();
-        if (wing) {
+        if (pilot != null && jet() && !wing) {
+            this.thrown = false;
+            Vec3 target = clampToLeash(position(), position().add(getViewVector(1).scale(
+                    flightSpeed() * throttle() / 10.0)), pilot.position(), linkRange());
+            flyJet(serverLevel, target == null ? Vec3.ZERO : target.subtract(position()), throttle());
+            if (isDestroyed() || isDetonated()) return;
+        } else if (wing) {
             this.thrown = false;
         } else if (this.thrown && pilot == null) {
             this.tickThrown();
@@ -2132,7 +2155,7 @@ public class ReconDroneEntity extends Entity {
         // 引爆之后的雪花屏阶段机体已经没了，链路却还挂着。不挡住的话，一个改过的客户端
         // 能在残骸上再武装一次战斗部，把 DATA_CHARGING 重新点亮 —— 服务端那一侧被
         // tickStatic 挡着不会真的再炸一次，但驾驶员那侧会切进冲刺瞄准分支，状态就散了。
-        if (this.isCharging() || this.isDetonated() || this.chargeCooldown > 0) {
+        if (jet() || this.isCharging() || this.isDetonated() || this.chargeCooldown > 0) {
             return false;
         }
         // 正在被收回的机体哪儿也去不了。和 beginRecall 里那条拒绝是一对：那边拒绝在冲刺中回收，
@@ -3135,17 +3158,89 @@ public class ReconDroneEntity extends Entity {
         }
         Vec3 look = player.getViewVector(1.0F);
         Vec3 spawn = player.getEyePosition().add(look.scale(0.9D)).subtract(0.0D, 0.2D, 0.0D);
-        drone.snapTo(spawn.x, spawn.y, spawn.z, player.getYRot(), player.getXRot());
         drone.setOwner(player);
         drone.loadSurvey(stack);
         drone.setModules(DroneModules.of(stack));
         drone.setModulesOff(DroneModules.offOf(stack));
         drone.setBattery(ReconDroneItem.batteryOf(stack));
+        drone.loadJet(stack);
+        if (drone.jet()) spawn = player.getEyePosition().subtract(0, 0.2, 0);
+        drone.snapTo(spawn.x, spawn.y, spawn.z, player.getYRot(), player.getXRot());
         drone.setDeltaMovement(look.scale(THROW_SPEED).add(0.0D, 0.06D, 0.0D));
         drone.markThrown();
-        level.addFreshEntity(drone);
+        if (!level.addFreshEntity(drone)) return;
+        if (drone.jet() && player instanceof ServerPlayer pilot) {
+            for (var other : fleet(player)) if (other != drone && other.isPilotedBy(player)) other.disconnectPilot();
+            drone.thrown = false;
+            drone.setDeltaMovement(Vec3.ZERO);
+            drone.setPilotId(player.getId());
+            drone.entityData.set(THROTTLE, 4);
+            ModNetwork.sendLinkState(pilot, drone.getId(), true);
+        }
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
+        }
+    }
+
+    public boolean jet() { return hasModule(DroneModules.JET); }
+    public boolean broadcast() { return hasModule(DroneModules.JET | DroneModules.BROADCAST); }
+    public int throttle() { return entityData.get(THROTTLE); }
+    public int jetWear() { return entityData.get(JET_WEAR); }
+
+    public void loadJet(ItemStack stack) {
+        entityData.set(JET_WEAR, DroneModules.jetWear(stack));
+    }
+
+    public void steerJet(float yaw, float pitch, int input) {
+        if (!jet() || !Float.isFinite(yaw) || !Float.isFinite(pitch)) return;
+        setYRot(Mth.wrapDegrees(yaw));
+        setXRot(Mth.clamp(pitch, -90, 90));
+        entityData.set(THROTTLE, Math.clamp(throttle() + Integer.signum(input), 0, 10));
+    }
+
+    // Trace the entire body through the block shapes so a single tick cannot skip a thin wall.
+    void flyJet(ServerLevel level, Vec3 requested, int power) {
+        Vec3 step = clipSling(requested);
+        if (power == 0) return;
+        AABB box = getBoundingBox();
+        Vec3 from = box.getCenter();
+        Vec3 to = from.add(step);
+        BlockPos contact = null;
+        if (!level.getWorldBorder().isWithinBounds(box.move(step))
+                || !level.isPositionEntityTicking(BlockPos.containing(position().add(step)))) return;
+        for (BlockPos pos : BlockPos.betweenClosed(box.expandTowards(step).inflate(0.001, 1, 0.001))) {
+            if (!level.hasChunkAt(pos)) return;
+            var state = level.getBlockState(pos);
+            if (state.is(net.minecraft.tags.BlockTags.LEAVES)) continue;
+            for (var part : state.getCollisionShape(level, pos).toAabbs()) {
+                AABB obstacle = part.move(pos).inflate(box.getXsize() / 2 - 1e-6,
+                        box.getYsize() / 2 - 1e-6, box.getZsize() / 2 - 1e-6);
+                var hit = obstacle.contains(from) ? java.util.Optional.of(from) : obstacle.clip(from, to);
+                if (hit.isPresent()) {
+                    to = hit.get();
+                    contact = pos.immutable();
+                }
+            }
+        }
+        setPos(position().add(to.subtract(from)));
+        clampToWorld(level);
+        int wear = jetWear() + power;
+        if (wear >= DroneModules.JET_LIFE) {
+            setModules(getModules() & ~DroneModules.JET);
+            entityData.set(JET_WEAR, 0);
+            entityData.set(THROTTLE, 0);
+            ServerPlayer pilot = getPilot();
+            if (pilot != null && !broadcast() && contact == null) {
+                if (distanceToSqr(pilot) > linkRange() * linkRange()) beginRecall();
+                else BroadcastView.end(this);
+            }
+        } else entityData.set(JET_WEAR, wear);
+        if (contact != null) {
+            if (isAttackDrone()) detonate(level, position(), contact);
+            else {
+                setHealth(0);
+                destroyDrone();
+            }
         }
     }
 

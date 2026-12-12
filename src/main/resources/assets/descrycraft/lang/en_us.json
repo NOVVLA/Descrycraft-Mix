@@ -222,5 +222,12 @@
   "fleet.descrycraft.spacing2": "Spacing · Wide  ↻",
   "fleet.descrycraft.failed": "Check power, line of sight, clearance and deployment limit",
   "fleet.descrycraft.launched": "Launched %s drone(s)",
-  "fleet.descrycraft.sight": "Open the remote in sight of your launch box"
+  "fleet.descrycraft.sight": "Open the remote in sight of your launch box",
+  "item.descrycraft.broadcast_module": "Broadcast Control Module",
+  "item.descrycraft.jet_module": "Jet Module",
+  "item.descrycraft.broadcast_module.desc": "1024-block range. Colour depth and refresh rate fall beyond 32 blocks while controls stay responsive.",
+  "item.descrycraft.jet_module.desc": "Includes broadcast control. With a battery, right-click to launch. Steer with the mouse. Leaves are safe, solid impacts are fatal.",
+  "tooltip.descrycraft.jet": "Jet life at full throttle ~%s s",
+  "hud.descrycraft.jet": "THR %s%%  ·  JET %s%%",
+  "hud.descrycraft.jet_keys": "Mouse steer   Space accelerate   Shift slow to hover"
 }

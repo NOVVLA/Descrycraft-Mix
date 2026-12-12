@@ -41,7 +41,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public final class ModNetwork {
-    public static final String VERSION = "6";
+    public static final String VERSION = "7";
 
     private ModNetwork() {
     }
@@ -372,6 +372,10 @@ public final class ModNetwork {
             return;
         }
 
+        if (drone.jet()) {
+            drone.steerJet(payload.yRot(), payload.xRot(), payload.throttleInput());
+            return;
+        }
         Vec3 target = new Vec3(payload.x(), payload.y(), payload.z());
         if (!Double.isFinite(target.x) || !Double.isFinite(target.y) || !Double.isFinite(target.z)) {
             return;

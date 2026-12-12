@@ -48,6 +48,9 @@ public final class DroneModules {
     public static final int SMOKE = 2048;
     public static final int SURVEY = 4096;
     public static final int SLING = 8192;
+    public static final int BROADCAST = 16384;
+    public static final int JET = 32768;
+    public static final int JET_LIFE = 6000 * 10;
     public static final int PAYLOADS = HIGH_EXPLOSIVE | SMOKE;
     public static final int RECON_ONLY = SURVEY | GIMBAL | RECON_BOOST | ALERT_RADAR | CONTAINER_MARKER;
 
@@ -68,7 +71,7 @@ public final class DroneModules {
      * client, and the drone's tooltip walks the fitted bits. Both used to spell the flags out by
      * hand, which silently drops a new module the moment one is added - so they read this instead.
      */
-    public static final int ALL = SURVEY | SLING | PAYLOADS | GIMBAL | SIGNAL_MK1 | SIGNAL_MK2 | SPEED
+    public static final int ALL = BROADCAST | JET | SURVEY | SLING | PAYLOADS | GIMBAL | SIGNAL_MK1 | SIGNAL_MK2 | SPEED
             | RECON_BOOST | ALERT_RADAR | CONTAINER_MARKER | FOLLOW;
 
     /**
@@ -80,7 +83,7 @@ public final class DroneModules {
      * the same sequence the player picked them up in.
      */
     public static final int[] FLAGS = {SURVEY, SLING, HIGH_EXPLOSIVE, SMOKE, GIMBAL, RECON_BOOST, CONTAINER_MARKER, ALERT_RADAR,
-            SIGNAL_MK1, SIGNAL_MK2, SPEED, FOLLOW};
+            SIGNAL_MK1, SIGNAL_MK2, SPEED, FOLLOW, BROADCAST, JET};
 
     private DroneModules() {
     }
@@ -143,6 +146,15 @@ public final class DroneModules {
         }
     }
 
+    public static int jetWear(ItemStack drone) {
+        return Math.clamp(drone.getOrDefault(ModDataComponents.JET_WEAR.get(), 0), 0, JET_LIFE - 1);
+    }
+
+    public static void setJetWear(ItemStack drone, int wear) {
+        if (wear > 0 && has(of(drone), JET)) drone.set(ModDataComponents.JET_WEAR.get(), wear);
+        else drone.remove(ModDataComponents.JET_WEAR.get());
+    }
+
     public static boolean canRemove(int installed, int flag) {
         return Integer.bitCount(flag) == 1 && has(ALL, flag) && has(installed, flag)
                 && !(flag == SIGNAL_MK1 && has(installed, SIGNAL_MK2));
@@ -154,6 +166,10 @@ public final class DroneModules {
         }
         ItemStack board = moduleStack(flag);
         if (!board.isEmpty()) {
+            if (flag == JET) {
+                board.setDamageValue(jetWear(stack));
+                stack.remove(ModDataComponents.JET_WEAR.get());
+            }
             set(stack, of(stack) & ~flag);
             setOff(stack, offOf(stack) & of(stack));
         }
@@ -191,6 +207,8 @@ public final class DroneModules {
             case GIMBAL -> new ItemStack(ModItems.GIMBAL_MODULE.get());
             case SIGNAL_MK1 -> new ItemStack(ModItems.SIGNAL_MODULE_MK1.get());
             case SIGNAL_MK2 -> new ItemStack(ModItems.SIGNAL_MODULE_MK2.get());
+            case BROADCAST -> new ItemStack(ModItems.BROADCAST_MODULE.get());
+            case JET -> new ItemStack(ModItems.JET_MODULE.get());
             case SPEED -> new ItemStack(ModItems.SPEED_MODULE.get());
             case RECON_BOOST -> new ItemStack(ModItems.RECON_BOOST_MODULE.get());
             case ALERT_RADAR -> new ItemStack(ModItems.ALERT_RADAR_MODULE.get());

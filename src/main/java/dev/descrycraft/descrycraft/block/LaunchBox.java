@@ -182,6 +182,7 @@ public final class LaunchBox extends BlockEntity {
             drone.setModules(DroneModules.of(stack));
             drone.setModulesOff(DroneModules.offOf(stack));
             drone.setBattery(pack);
+            drone.loadJet(stack);
             drone.loadSurvey(stack);
             if (!place(server, drone, exit, player.getYRot())) return launched;
             drone.swarm.join(group, server.getGameTime());

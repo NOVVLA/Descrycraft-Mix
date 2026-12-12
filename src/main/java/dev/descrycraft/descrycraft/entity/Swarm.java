@@ -105,7 +105,7 @@ public final class Swarm {
         for (Swarm member : LOADED.get(key)) member.spacing = next;
     }
 
-    /** A parked leader keeps the formation together. Use ordinary block collision for each wing. */
+    /** A parked leader keeps the formation together. Each wing uses its own flight collision rules. */
     public boolean fly() {
         if (key == null || !airborne()) return false;
         var lead = leader();
@@ -124,7 +124,10 @@ public final class Swarm {
             Vec3 step = delta.scale(Math.min(0.40, drone.flightSpeed() / length));
             BlockPos next = BlockPos.containing(drone.position().add(step));
             if (key.level.hasChunkAt(next) && key.level.getWorldBorder().isWithinBounds(next)) {
-                drone.move(MoverType.SELF, step);
+                if (drone.jet()) {
+                    int power = Math.clamp((int) Math.ceil(10 * step.length() / drone.flightSpeed()), 1, 10);
+                    drone.flyJet(key.level, step, power);
+                } else drone.move(MoverType.SELF, step);
             }
         }
         drone.setYRot(lead.getYRot());

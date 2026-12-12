@@ -4,6 +4,7 @@ import dev.descrycraft.descrycraft.entity.DroneControlState;
 import dev.descrycraft.descrycraft.entity.ReconDroneEntity;
 import dev.descrycraft.descrycraft.network.DroneActionPayload;
 import dev.descrycraft.descrycraft.network.DroneMovePayload;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.ClientInput;
@@ -337,7 +338,18 @@ public final class DroneController {
         return DroneControlState.pilotedDroneId;
     }
 
+    private static CameraType priorCamera;
+    private static int pendingLink = -1;
+    private static int pendingTicks;
+
     public static void link(int droneId) {
+        pendingLink = droneId;
+        pendingTicks = 100;
+        tryLink();
+    }
+
+    private static void tryLink() {
+        int droneId = pendingLink;
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) {
             return;
@@ -346,6 +358,7 @@ public final class DroneController {
         if (!(entity instanceof ReconDroneEntity drone)) {
             return;
         }
+        pendingLink = -1;
         DroneHud.clearDropout();
         DroneControlState.pilotedDroneId = droneId;
         DroneMarkerOverlay.refresh();
@@ -367,13 +380,22 @@ public final class DroneController {
         if (minecraft.gui.screen() != null) {
             minecraft.gui.setScreen(null);
         }
+        if (drone.jet()) {
+            if (priorCamera == null) priorCamera = minecraft.options.getCameraType();
+            minecraft.options.setCameraType(CameraType.FIRST_PERSON);
+        }
         minecraft.setCameraEntity(drone);
     }
 
     public static void unlink() {
+        pendingLink = -1;
         Minecraft minecraft = Minecraft.getInstance();
         if (isLinked() && linkLoss > 0.72D && minecraft.level != null) {
             DroneHud.beginDropout(linkLoss * interference);
+        }
+        if (priorCamera != null) {
+            minecraft.options.setCameraType(priorCamera);
+            priorCamera = null;
         }
         DroneControlState.reset();
         DroneMarkerOverlay.refresh();
@@ -391,7 +413,7 @@ public final class DroneController {
     public static void tick() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null) {
-            if (isLinked()) {
+            if (isLinked() || pendingLink >= 0) {
                 unlink();
             }
             return;
@@ -401,6 +423,14 @@ public final class DroneController {
             useKeyWasDown = false;
         }
 
+        // The link payload can precede the vanilla spawn packet on launch or remote selection.
+        if (pendingLink >= 0) {
+            if (--pendingTicks > 0) tryLink();
+            else {
+                pendingLink = -1;
+                ClientPacketDistributor.sendToServer(new DroneActionPayload(DroneActionPayload.ACTION_EXIT, -1));
+            }
+        }
         handleKeys(minecraft);
         ClientPayloadHandler.verifyLink();
 
@@ -439,12 +469,20 @@ public final class DroneController {
             return;
         }
 
-        linkLoss = (legacyFlight && !drone.isAttackDrone()) || drone.isCharging() ? 0.0D
+        linkLoss = drone.broadcast() || (legacyFlight && !drone.isAttackDrone()) || drone.isCharging() ? 0.0D
                 : DroneSignal.amount(drone, Math.sqrt(drone.distanceToSqr(minecraft.player)));
         syncLook();
         holdPlayer(minecraft.player);
         if (!minecraft.player.isPassenger()) reportBodyPosition(minecraft, minecraft.player);
 
+        if (drone.jet()) {
+            if (priorCamera == null) priorCamera = minecraft.options.getCameraType();
+            drain(KeyMappings.ROLL);
+            if (minecraft.options.getCameraType() != CameraType.FIRST_PERSON)
+                minecraft.options.setCameraType(CameraType.FIRST_PERSON);
+            sendMove(drone);
+            return;
+        }
         boolean sprint = minecraft.options.keySprint.isDown();
         // 滚筒要排在冲刺之前推进：它是冲刺的判据（rollerDashing），后面处理引爆触发与飞行时
         // 都要读这一帧的结果，顺序反了这一帧就会用到上一帧的冲刺状态。
@@ -478,6 +516,8 @@ public final class DroneController {
     }
 
     private static void sendMove(ReconDroneEntity drone) {
+        var options = Minecraft.getInstance().options;
+        int input = (options.keyJump.isDown() ? 1 : 0) - (options.keyShift.isDown() ? 1 : 0);
         ClientPacketDistributor.sendToServer(new DroneMovePayload(
                 drone.getId(),
                 drone.getX(),
@@ -485,7 +525,7 @@ public final class DroneController {
                 drone.getZ(),
                 Mth.wrapDegrees(drone.getYRot() + OPTICS.yaw()),
                 Mth.clamp(drone.getXRot() + OPTICS.pitch(), -90.0F, 90.0F),
-                (float) (rollAngle + tumble + flipSign * FlightDynamics.flip(flipTicks))));
+                (float) (rollAngle + tumble + flipSign * FlightDynamics.flip(flipTicks)), (byte) input));
     }
 
     /**
@@ -914,6 +954,20 @@ public final class DroneController {
         }
 
         double elapsed = frameSeconds();
+        if (drone.jet()) {
+            OPTICS.reset();
+            lookDesiredYaw = Mth.wrapDegrees(lookDesiredYaw + deltaYaw * 1.7F);
+            lookDesiredPitch = Mth.clamp(lookDesiredPitch + deltaPitch * 2.2F, -90F, 90F);
+            float gap = Mth.wrapDegrees(lookDesiredYaw - lookYaw);
+            float cap = (float) (elapsed * (180 - 9 * drone.throttle()));
+            lookYaw = Mth.wrapDegrees(lookYaw + Mth.clamp((float) (gap * (1 - Math.exp(-elapsed / 0.12))), -cap, cap));
+            lookPitch += (float) ((lookDesiredPitch - lookPitch) * (1 - Math.exp(-elapsed / 0.035)));
+            drone.setYRot(lookYaw);
+            drone.setXRot(lookPitch);
+            drone.yRotO = lookYaw;
+            drone.xRotO = lookPitch;
+            return;
+        }
         boolean panning = OPTICS.update(drone, deltaYaw, deltaPitch, elapsed);
         if (panning) {
             // Cancel the tail of a previous mouse movement when the gimbal takes over.

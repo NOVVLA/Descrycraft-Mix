@@ -14,10 +14,11 @@ public final class DroneRoleCheck {
                     || DroneModules.supports(attack, DroneModules.SPEED | DroneModules.FOLLOW)) {
                 throw new AssertionError("Accepted retired or composite flag");
             }
-            for (int mask = 0; mask < 16384; mask++) {
-                for (int off = 0; off < 16384; off += 17) {
+            for (int mask = 0; mask < 65536; mask++) {
+                for (int off = 0; off < 65536; off += 67) {
                     int result = DroneModules.running(mask, off, attack);
                     int allowed = attack ? 4 | 8 | 16 | 256 | 3072 | 8192 : 1020 | 4096 | 8192;
+                    allowed |= DroneModules.BROADCAST | DroneModules.JET;
                     if ((mask & ~off & 2048) != 0) allowed &= ~1024;
                     if (result != (mask & ~off & allowed)) {
                         throw new AssertionError("Unexpected active set for " + mask + "/" + off);

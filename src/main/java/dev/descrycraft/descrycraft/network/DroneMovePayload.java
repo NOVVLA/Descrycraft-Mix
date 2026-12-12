@@ -7,8 +7,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-/** Client -> server: the pilot's authoritative position, look direction and barrel roll for this tick. */
-public record DroneMovePayload(int droneId, double x, double y, double z, float yRot, float xRot, float roll)
+/** Client -> server: ordinary flight reports position. Jet flight uses only attitude and throttle input. */
+public record DroneMovePayload(int droneId, double x, double y, double z, float yRot, float xRot, float roll, byte throttleInput)
         implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<DroneMovePayload> TYPE =
@@ -17,9 +17,9 @@ public record DroneMovePayload(int droneId, double x, double y, double z, float 
     /**
      * Written out by hand rather than with {@code StreamCodec.composite}.
      *
-     * <p>{@code composite} stops at six pairs, and the roll is the seventh field on this packet.
+     * <p>{@code composite} stops at six pairs, and throttle input is the eighth field on this packet.
      * Sending it separately would cost a whole extra payload type - a registration, a handler and a
-     * class - for four bytes that belong to exactly the same tick as the rest of this message, so
+     * class - for one byte that belongs to exactly the same tick as the rest of this message, so
      * the codec is spelled out instead. The field order is the wire format, and it matches the
      * record's own parameter order.
      */
@@ -32,6 +32,7 @@ public record DroneMovePayload(int droneId, double x, double y, double z, float 
                 ByteBufCodecs.FLOAT.encode(buffer, payload.yRot());
                 ByteBufCodecs.FLOAT.encode(buffer, payload.xRot());
                 ByteBufCodecs.FLOAT.encode(buffer, payload.roll());
+                buffer.writeByte(payload.throttleInput());
             },
             buffer -> new DroneMovePayload(
                     ByteBufCodecs.VAR_INT.decode(buffer),
@@ -40,7 +41,7 @@ public record DroneMovePayload(int droneId, double x, double y, double z, float 
                     ByteBufCodecs.DOUBLE.decode(buffer),
                     ByteBufCodecs.FLOAT.decode(buffer),
                     ByteBufCodecs.FLOAT.decode(buffer),
-                    ByteBufCodecs.FLOAT.decode(buffer)));
+                    ByteBufCodecs.FLOAT.decode(buffer), buffer.readByte()));
 
     @Override
     public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {

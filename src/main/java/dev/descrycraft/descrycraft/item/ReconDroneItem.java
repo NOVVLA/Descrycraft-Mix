@@ -73,6 +73,9 @@ public class ReconDroneItem extends Item {
             return InteractionResult.SUCCESS;
         }
 
+        if (DroneModules.has(DroneModules.activeOf(context.getItemInHand()), DroneModules.JET)) {
+            return use(level, player, context.getHand());
+        }
         BlockPos target = context.getClickedPos().relative(context.getClickedFace());
         if (!level.getBlockState(target).getCollisionShape(level, target).isEmpty()) {
             return InteractionResult.FAIL;
@@ -97,6 +100,7 @@ public class ReconDroneItem extends Item {
             drone.setModules(DroneModules.of(context.getItemInHand()));
             drone.setModulesOff(DroneModules.offOf(context.getItemInHand()));
             drone.setBattery(batteryOf(context.getItemInHand()));
+            drone.loadJet(context.getItemInHand());
             drone.setDeltaMovement(Vec3.ZERO);
             level.addFreshEntity(drone);
             level.playSound(null, spawn.x, spawn.y, spawn.z, SoundEvents.ARMOR_STAND_PLACE,
@@ -210,6 +214,10 @@ public class ReconDroneItem extends Item {
 
         int mask = DroneModules.of(stack);
         int active = DroneModules.activeOf(stack);
+        if (DroneModules.has(mask, DroneModules.JET)) {
+            builder.accept(Component.translatable("tooltip.descrycraft.jet",
+                    (DroneModules.JET_LIFE - DroneModules.jetWear(stack) + 199) / 200).withStyle(ChatFormatting.AQUA));
+        }
         ItemStack battery = batteryOf(stack);
         if (mask == 0 && battery.isEmpty()) {
             builder.accept(Component.translatable("tooltip.descrycraft.no_modules")

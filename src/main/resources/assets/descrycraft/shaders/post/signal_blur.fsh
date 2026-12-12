@@ -10,6 +10,23 @@ layout(location = 0) in vec2 texCoord;
 layout(location = 0) out vec4 fragColor;
 
 void main() {
+    if (Link.w < 0.0) {
+        fragColor = texture(InSampler, texCoord);
+        return;
+    }
+    if (Link.w > 0.0) {
+        // Two horizontal sweeps per picture, one for each row parity. Discard retains history.
+        float row = floor(gl_FragCoord.y);
+        float field = mod(row, 2.0);
+        float age = mod(Link.x - texCoord.x - field, 2.0);
+        if (age >= Link.y) discard;
+        vec2 pixel = 1.0 / vec2(textureSize(InSampler, 0));
+        float ripple = sin(row * 0.065 + Link.x * 3.141593) * (field * 2.0 - 1.0);
+        vec2 uv = texCoord + vec2(2.0 * pixel.x * ripple * Link.w, 0.0);
+        vec3 levels = floor(mix(vec3(255.0), vec3(7.0, 7.0, 3.0), 1.0 - pow(1.0 - Link.w, 2.0)));
+        fragColor = vec4(round(texture(InSampler, uv).rgb * levels) / levels, 1.0);
+        return;
+    }
     float radial = Parameters.w;
     if (radial > 0.001) {
         vec2 delta = texCoord - vec2(0.5);

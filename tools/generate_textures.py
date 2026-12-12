@@ -666,6 +666,27 @@ def build_signal_module_mk2_icon() -> Canvas:
     return canvas
 
 
+def build_broadcast_module_icon() -> Canvas:
+    canvas = Canvas(16, 16)
+    _module_board(canvas)
+    _mast(canvas, top=4, waves=(4, 6, 8), colour=(192, 146, 255, 255))
+    canvas.fill(7, 7, 3, 2, CYAN)
+    canvas.fill(5, 11, 7, 1, CYAN)
+    return canvas
+
+
+def build_jet_module_icon() -> Canvas:
+    canvas = Canvas(16, 16)
+    _module_board(canvas)
+    for x in (3, 9):
+        canvas.fill(x, 4, 4, 5, (77, 99, 119, 255))
+        canvas.fill(x + 1, 3, 2, 4, (186, 215, 222, 255))
+        canvas.fill(x, 8, 4, 1, GOLD)
+        canvas.fill(x + 1, 9, 2, 3, (255, 112, 48, 255))
+        canvas.fill(x + 1, 9, 2, 1, (255, 237, 136, 255))
+    return canvas
+
+
 def build_speed_module_icon() -> Canvas:
     """The governor removal: a row of forward chevrons, in the family's cyan.
 
@@ -934,6 +955,8 @@ def main() -> None:
     write(build_customization_module_icon(), "textures", "item", "customization_module.png")
     write(build_signal_module_mk1_icon(), "textures", "item", "signal_module_mk1.png")
     write(build_signal_module_mk2_icon(), "textures", "item", "signal_module_mk2.png")
+    write(build_broadcast_module_icon(), "textures", "item", "broadcast_module.png")
+    write(build_jet_module_icon(), "textures", "item", "jet_module.png")
     write(build_speed_module_icon(), "textures", "item", "speed_module.png")
     write(build_copper_battery_icon(), "textures", "item", "copper_battery.png")
     write(build_graphite_electrode_icon(), "textures", "item", "graphite_electrode.png")

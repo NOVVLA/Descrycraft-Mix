@@ -222,5 +222,12 @@
   "fleet.descrycraft.spacing2": "编队间距 · 松散  ↻",
   "fleet.descrycraft.failed": "未放飞，请检查电池、视线、箱顶空间及部署上限",
   "fleet.descrycraft.launched": "已放飞 %s 架",
-  "fleet.descrycraft.sight": "目视自己的放飞箱，再打开遥控器"
+  "fleet.descrycraft.sight": "目视自己的放飞箱，再打开遥控器",
+  "item.descrycraft.broadcast_module": "广播控制模块",
+  "item.descrycraft.jet_module": "喷气模块",
+  "item.descrycraft.broadcast_module.desc": "控制半径 1024 格。32 格外逐渐降低色深与刷新率，操控仍然灵敏。",
+  "item.descrycraft.jet_module.desc": "自带广播控制。装好电池后右键投出，鼠标转向，空格加速，Shift 减速。可穿树叶，撞硬物损毁。",
+  "tooltip.descrycraft.jet": "喷气剩余满速时间约 %s 秒",
+  "hud.descrycraft.jet": "油门 %s%%  ·  耐久 %s%%",
+  "hud.descrycraft.jet_keys": "鼠标转向   空格加速   Shift 减速至悬停"
 }
