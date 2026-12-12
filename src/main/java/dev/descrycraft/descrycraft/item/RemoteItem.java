@@ -1,6 +1,7 @@
 package dev.descrycraft.descrycraft.item;
 
 import dev.descrycraft.descrycraft.entity.ReconDroneEntity;
+import dev.descrycraft.descrycraft.block.LaunchBox;
 import dev.descrycraft.descrycraft.network.FleetPayload;
 import java.util.Comparator;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,13 +20,20 @@ public final class RemoteItem extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer owner && !player.isSpectator()) {
-            var entries = ReconDroneEntity.fleet(owner).stream().filter(d -> d.level() == level)
-                    .sorted(Comparator.comparing(ReconDroneEntity::isDestroyed)
-                            .thenComparingDouble(d -> d.distanceToSqr(owner)))
-                    .limit(8).map(d -> FleetPayload.Entry.of(d, owner)).toList();
-            PacketDistributor.sendToPlayer(owner, new FleetPayload(entries));
+            open(owner);
             player.getCooldowns().addCooldown(player.getItemInHand(hand), 10);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    public static void open(ServerPlayer owner) {
+        var box = LaunchBox.find(owner);
+        var entries = ReconDroneEntity.fleet(owner).stream().filter(d -> d.level() == owner.level())
+                .sorted(Comparator.comparing(ReconDroneEntity::isDestroyed)
+                        .thenComparingInt(d -> d.swarm.leader().getId())
+                        .thenComparingInt(d -> d.swarm.leader() == d ? 0 : 1))
+                .limit(8).map(d -> FleetPayload.Entry.of(d, owner)).toList();
+        PacketDistributor.sendToPlayer(owner, box == null ? new FleetPayload(entries)
+                : new FleetPayload(entries, box.getBlockPos(), box.total()));
     }
 }

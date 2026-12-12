@@ -735,6 +735,33 @@ def build_graphite_battery_icon() -> Canvas:
 
 
 # --------------------------------------------------------------------------- workbench
+def build_launch_box(top: bool) -> Canvas:
+    canvas = Canvas(16, 16)
+    canvas.fill(0, 0, 16, 16, DARK2)
+    canvas.outline(0, 0, 16, 16, DARK3)
+    canvas.outline(1, 1, 14, 14, STEEL_DARK)
+    if top:
+        for x in (2, 8):
+            for y in (2, 8):
+                canvas.fill(x, y, 6, 6, DARK3)
+                canvas.fill(x + 1, y + 1, 4, 4, BOLT)
+                canvas.fill(x + 1, y + 1, 4, 1, LIGHT)
+                canvas.fill(x + 2, y + 3, 2, 1, CYAN)
+    else:
+        canvas.fill(2, 3, 12, 10, DARK3)
+        for y in (4, 6, 8, 10):
+            canvas.fill(3, y, 10, 1, BOLT)
+            canvas.fill(4, y, 2, 1, CYAN)
+            canvas.fill(10, y, 2, 1, STEEL)
+        for x in range(2, 14, 3):
+            canvas.fill(x, 13, 2, 1, GOLD)
+    for x in (0, 14):
+        for y in (0, 14):
+            canvas.fill(x, y, 2, 2, STEEL)
+            canvas.set(x, y, BOLT)
+    return canvas
+
+
 def build_workbench_block() -> Canvas:
     """The bench's top plate: a machined slab with a recessed bay for the drone.
 
@@ -917,6 +944,8 @@ def main() -> None:
     write(build_alert_radar_module_icon(), "textures", "item", "alert_radar_module.png")
     write(build_follow_module_icon(), "textures", "item", "follow_module.png")
 
+    for side in ("top", "side"):
+        write(build_launch_box(side == "top"), "textures", "block", "launch_box_" + side + ".png")
     write(build_workbench_block(), "textures", "block", "module_workbench.png")
     write(build_workbench_gui(), "textures", "gui", "module_workbench.png")
 

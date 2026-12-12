@@ -41,7 +41,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public final class ModNetwork {
-    public static final String VERSION = "5";
+    public static final String VERSION = "6";
 
     private ModNetwork() {
     }
@@ -61,6 +61,7 @@ public final class ModNetwork {
      */
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(VERSION);
+        registrar.playToServer(LaunchRequest.TYPE, LaunchRequest.STREAM_CODEC, LaunchRequest::handle);
         registrar.playToServer(FitRequest.TYPE, FitRequest.STREAM_CODEC, DroneFitting::request);
         registrar.playToServer(DroneActionPayload.TYPE, DroneActionPayload.STREAM_CODEC, ModNetwork::handleAction);
         registrar.playToServer(DroneMovePayload.TYPE, DroneMovePayload.STREAM_CODEC, ModNetwork::handleMove);
@@ -182,6 +183,13 @@ public final class ModNetwork {
                 drone.setDeltaMovement(Vec3.ZERO);
                 sendLinkState(player, drone.getId(), true);
             }
+            case DroneActionPayload.ACTION_SPACING -> {
+                if (LaunchRequest.authorized(player) && level.getEntity(payload.droneId()) instanceof ReconDroneEntity drone
+                        && drone.isOwnedBy(player) && drone.swarm.leaderId() >= 0) {
+                    drone.swarm.cycleSpacing();
+                    dev.descrycraft.descrycraft.item.RemoteItem.open(player);
+                }
+            }
             case DroneActionPayload.ACTION_EXIT -> {
                 releasePlayerLink(level, player);
                 sendLinkState(player, -1, false);
@@ -236,6 +244,13 @@ public final class ModNetwork {
             return;
         }
 
+        // Each member checks its own reach. A shared door must toggle only once.
+        var touched = new java.util.HashSet<net.minecraft.core.BlockPos>();
+        for (var member : drone.swarm.members()) interactDoor(level, player, member, touched);
+    }
+
+    private static void interactDoor(ServerLevel level, ServerPlayer player, ReconDroneEntity drone,
+                                     java.util.Set<net.minecraft.core.BlockPos> touched) {
         Vec3 eye = drone.getEyePosition();
         Vec3 end = eye.add(drone.getViewVector(1.0F).scale(ReconDroneEntity.INTERACT_RANGE));
         BlockHitResult hit = level.clip(new ClipContext(
@@ -250,6 +265,11 @@ public final class ModNetwork {
                 || block instanceof FenceGateBlock)) {
             return;
         }
+
+        var pos = hit.getBlockPos();
+        if (block instanceof DoorBlock && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF)
+                == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER) pos = pos.below();
+        if (!touched.add(pos)) return;
 
         // Runs the vanilla open/close logic: state flip, sound and the BLOCK_OPEN game event.
         boolean wasOpen = state.getValue(BlockStateProperties.OPEN);
@@ -302,7 +322,7 @@ public final class ModNetwork {
         }
         // Winding in takes a few seconds now, and the drone is frozen while it happens - so this
         // only starts the process. The completion message is sent when it actually lands.
-        if (drone.beginRecall()) {
+        if (drone.swarm.recall()) {
             player.sendOverlayMessage(Component.translatable("message.descrycraft.recalling"));
         }
     }

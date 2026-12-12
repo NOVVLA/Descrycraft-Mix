@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "descrycraft:module_workbench"
+    "descrycraft:module_workbench",
+    "descrycraft:launch_box"
   ]
 }

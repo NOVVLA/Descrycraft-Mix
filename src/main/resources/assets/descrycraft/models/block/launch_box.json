@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "descrycraft:block/launch_box_top",
+    "down": "descrycraft:block/launch_box_side",
+    "north": "descrycraft:block/launch_box_side",
+    "west": "descrycraft:block/launch_box_side",
+    "east": "descrycraft:block/launch_box_side",
+    "south": "descrycraft:block/launch_box_side",
+    "particle": "descrycraft:block/launch_box_side"
+  }
+}

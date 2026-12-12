@@ -15,6 +15,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Descrycraft.MOD_ID);
 
+    public static final DeferredItem<BlockItem> LAUNCH_BOX =
+            ITEMS.registerSimpleBlockItem("launch_box", ModBlocks.LAUNCH_BOX);
+
     /** The bench the drone is opened up on. Four iron ingots and a redstone dust. */
     public static final DeferredItem<BlockItem> MODULE_WORKBENCH =
             ITEMS.registerSimpleBlockItem("module_workbench", ModBlocks.MODULE_WORKBENCH);

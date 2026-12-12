@@ -22,6 +22,7 @@ public record DroneActionPayload(int action, int droneId) implements CustomPacke
 
     /** Toggle follow mode on the owner's drone. Needs no link and no drone id. */
     public static final int ACTION_FOLLOW = 7;
+    public static final int ACTION_SPACING = 8;
 
     public static final CustomPacketPayload.Type<DroneActionPayload> TYPE =
             new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(Descrycraft.MOD_ID, "drone_action"));

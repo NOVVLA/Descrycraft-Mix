@@ -207,5 +207,20 @@
   "fleet.descrycraft.link": "连接驾驶",
   "fleet.descrycraft.offline": "不可连接",
   "fleet.descrycraft.recall": "收回机体",
-  "fleet.descrycraft.blocked": "吊挂空间不足，请移到开阔处"
+  "fleet.descrycraft.blocked": "吊挂空间不足，请移到开阔处",
+  "block.descrycraft.launch_box": "放飞箱",
+  "item.descrycraft.launch_box": "放飞箱",
+  "fleet.descrycraft.box": "放飞箱 · %s 架",
+  "fleet.descrycraft.stored": "本箱 %s / 4  ·  整组共 %s 架",
+  "fleet.descrycraft.full": "本箱已满，请使用另一层",
+  "fleet.descrycraft.one": "放飞一架",
+  "fleet.descrycraft.all": "全部放飞",
+  "fleet.descrycraft.recall_group": "整组召回",
+  "fleet.descrycraft.lead": "领机",
+  "fleet.descrycraft.spacing0": "编队间距 · 紧密  ↻",
+  "fleet.descrycraft.spacing1": "编队间距 · 标准  ↻",
+  "fleet.descrycraft.spacing2": "编队间距 · 松散  ↻",
+  "fleet.descrycraft.failed": "未放飞，请检查电池、视线、箱顶空间及部署上限",
+  "fleet.descrycraft.launched": "已放飞 %s 架",
+  "fleet.descrycraft.sight": "目视自己的放飞箱，再打开遥控器"
 }

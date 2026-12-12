@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.BlockPos;
 import dev.descrycraft.descrycraft.entity.DroneImpact;
 import dev.descrycraft.descrycraft.entity.ReconDroneEntity;
+import dev.descrycraft.descrycraft.block.LaunchBox;
 import dev.descrycraft.descrycraft.entity.SurfaceSurvey;
 import dev.descrycraft.descrycraft.network.FleetPayload;
 import dev.descrycraft.descrycraft.registry.DroneEffects;
@@ -225,6 +226,76 @@ public final class DroneInventoryCheck {
         player.setShiftKeyDown(false);
         second.discard();
         System.out.println("Verified fleet selection, survey, sling clearance and wreck recovery");
+        var boxBlock = dev.descrycraft.descrycraft.registry.ModBlocks.LAUNCH_BOX.get();
+        player.setPos(center.add(0, 0, 5));
+        player.setYRot(180);
+        level.setBlockAndUpdate(origin, boxBlock.defaultBlockState());
+        var lower = (LaunchBox) level.getBlockEntity(origin);
+        lower.claim(player);
+        check(boxBlock.fits(level, origin.above()), "Second box refused");
+        level.setBlockAndUpdate(origin.above(), boxBlock.defaultBlockState());
+        var upper = (LaunchBox) level.getBlockEntity(origin.above());
+        upper.claim(player);
+        check(!boxBlock.fits(level, origin.above(2)) && !boxBlock.fits(level, origin.below()), "Third box");
+        for (var box : java.util.List.of(lower, upper)) {
+            for (int n = 0; n < 5; n++) {
+                var unit = DroneModules.droneStack(DroneModules.GIMBAL, false);
+                ReconDroneItem.setBattery(unit, new ItemStack(ModItems.COPPER_BATTERY.get()));
+                box.insert(player, unit);
+                check(unit.isEmpty() == (n < 4), "Wrong slot accounting");
+            }
+        }
+        check(upper.total() == 8 && lower.total() == 8 && LaunchBox.find(player) != null, "Stack discovery");
+        var boxSave = lower.saveWithoutMetadata(level.registryAccess());
+        lower.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(report, level.registryAccess(), boxSave));
+        check(lower.total() == 8 && lower.owns(player), "Stack save lost items or owner");
+        level.setBlockAndUpdate(origin.above(2), Blocks.STONE.defaultBlockState());
+        check(upper.launch(player, true) == 0 && lower.total() == 8, "Obstructed exit");
+        level.removeBlock(origin.above(2), false);
+        for (int y = 0; y <= 2; y++) level.setBlockAndUpdate(origin.offset(0, y, 2), Blocks.STONE.defaultBlockState());
+        check(upper.launch(player, true) == 0 && LaunchBox.find(player) == null, "Launched through a wall");
+        for (int y = 0; y <= 2; y++) level.removeBlock(origin.offset(0, y, 2), false);
+        ReconDroneEntity.MAX_DEPLOYED = 8;
+        check(lower.launch(player, false) == 1 && upper.total() == 7, "Single launch");
+        var lead = ReconDroneEntity.fleet(player).getFirst();
+        ReconDroneEntity.MAX_DEPLOYED = 4;
+        check(upper.launch(player, true) == 3 && upper.total() == 4, "Partial launch ignored cap");
+        ReconDroneEntity.MAX_DEPLOYED = 8;
+        check(lower.launch(player, true) == 4 && upper.total() == 0, "Full launch");
+        var group = lead.swarm.members();
+        check(group.size() == 8 && group.stream().allMatch(d -> d.swarm.leader() == lead
+                && d.hasModule(DroneModules.GIMBAL)), "Leader or loadout");
+        var wing = group.get(1);
+        check(!wing.linkable(player) && lead.linkable(player), "Link bypassed leader");
+        lead.setYRot(75);
+        lead.setRoll(33);
+        lead.swarm.cycleSpacing();
+        for (int i = 0; i < 24; ++i) wing.swarm.fly();
+        check(wing.swarm.spacing() == 2 && Math.abs(wing.distanceTo(lead) - 4.5) < 0.1
+                && wing.getYRot() == 75 && wing.getRoll() == 33, "Formation flight");
+        var backup = net.minecraft.world.level.storage.TagValueOutput.createWithContext(report, level.registryAccess());
+        wing.saveWithoutId(backup);
+        wing.discard();
+        var reloaded = ModEntities.RECON_DRONE.get().create(level, EntitySpawnReason.COMMAND);
+        reloaded.load(net.minecraft.world.level.storage.TagValueInput.create(report, level.registryAccess(), backup.buildResult()));
+        check(level.addFreshEntity(reloaded) && lead.swarm.members().get(1) == reloaded
+                && reloaded.swarm.spacing() == 2, "Group membership lost on reload");
+        lead.discard();
+        check(reloaded.swarm.leader() == reloaded && reloaded.linkable(player), "Succession");
+        var remaining = reloaded.swarm.members();
+        check(remaining.size() == 7 && reloaded.swarm.recall()
+                && remaining.stream().allMatch(ReconDroneEntity::isRecalling), "Partial group recall");
+        for (var unit : remaining) unit.discard();
+        var bare = DroneModules.droneStack(0, false);
+        lower.insert(player, bare);
+        check(lower.launch(player, true) == 0 && lower.total() == 1, "Unpowered launch");
+        lower.take(player);
+        check(lower.total() == 0 && inv.countItem(ModItems.RECON_DRONE.get()) == 1, "Unloading failed");
+        inv.clearContent();
+        level.removeBlock(origin.above(), false);
+        level.removeBlock(origin, false);
+        ReconDroneEntity.MAX_DEPLOYED = limit;
+        System.out.println("Verified stacked launch, sight, inventory, spacing and succession");
         for (int distance : new int[]{1, 6, -5, 10, 11, 3, 4}) {
             boolean heavy = distance == 3 || distance == 4;
             drone.setModules(heavy ? DroneModules.HIGH_EXPLOSIVE : 0);

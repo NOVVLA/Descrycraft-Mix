@@ -3,6 +3,7 @@ package dev.descrycraft.descrycraft.client;
 import dev.descrycraft.descrycraft.entity.SurfaceSurvey;
 import dev.descrycraft.descrycraft.network.DroneActionPayload;
 import dev.descrycraft.descrycraft.network.FleetPayload;
+import dev.descrycraft.descrycraft.network.LaunchRequest;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -16,18 +17,28 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 /** The remote receives only the owner's current dimension and recorded surface observations. */
 final class FleetScreen extends Screen {
     private static final int INK = 0xFFE8F4F4, CYAN = 0xFF79E7DA, MUTED = 0xFF91A9B1;
+    private final FleetPayload data;
     private final List<FleetPayload.Entry> fleet;
     private int selected, zoom = 5, cx, cz;
 
     private FleetScreen(FleetPayload data) {
         super(label("title"));
+        this.data = data;
         fleet = data.entries();
         if (!fleet.isEmpty()) select(0);
     }
 
     static void open(FleetPayload data, IPayloadContext context) {
         var mc = Minecraft.getInstance();
-        if (mc.player != null && !DroneController.isLinked()) mc.gui.setScreen(new FleetScreen(data));
+        if (mc.player == null || DroneController.isLinked()) return;
+        var next = new FleetScreen(data);
+        if (mc.gui.screen() instanceof FleetScreen old && !old.fleet.isEmpty()) {
+            int id = old.fleet.get(old.selected).id();
+            for (int i = 0; i < next.fleet.size(); i++) {
+                if (next.fleet.get(i).id() == id) next.select(i);
+            }
+        }
+        mc.gui.setScreen(next);
     }
 
     private static Component label(String key, Object... args) {
@@ -49,15 +60,24 @@ final class FleetScreen extends Screen {
     }
 
     private int left() { return width / 2 - 154; }
-    private int top() { return height / 2 - 102; }
+    private int top() { return height / 2 - 114; }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partial) {
         super.extractRenderState(g, mx, my, partial);
         int x = left(), y = top();
-        g.fill(x, y, x + 308, y + 204, 0xFB0B161E);
-        g.outline(x, y, 308, 204, 0xFF385A64);
+        g.fill(x, y, x + 308, y + 228, 0xFB0B161E);
+        g.outline(x, y, 308, 228, 0xFF385A64);
         g.text(font, title, x + 9, y + 8, CYAN, false);
+        if (data.stored() >= 0) {
+            var pos = data.box();
+            g.text(font, label("box", data.stored()), x + 9, y + 202, CYAN, false);
+            g.text(font, pos.getX() + " / " + pos.getY() + " / " + pos.getZ(), x + 9, y + 214, MUTED, false);
+            button(g, x + 129, y + 201, "one", data.stored() > 0);
+            button(g, x + 216, y + 201, "all", data.stored() > 0);
+        } else {
+            g.centeredText(font, label("sight"), x + 154, y + 208, MUTED);
+        }
         if (fleet.isEmpty()) {
             g.centeredText(font, label("empty"), x + 154, y + 97, MUTED);
             return;
@@ -69,6 +89,10 @@ final class FleetScreen extends Screen {
             int color = row.health() == 0 ? 0xFFFF986B : i == selected ? CYAN : INK;
             String kind = row.health() == 0 ? "wreck" : row.attack() ? "attack" : "recon";
             g.text(font, label(kind, row.id()), x + 11, ry + 5, color, false);
+            if (row.leader() >= 0) {
+                String badge = row.id() == row.leader() ? label("lead").getString() : "→" + row.leader();
+                g.text(font, badge, x + 118 - font.width(badge), ry + 5, 0xFFFFCA65, false);
+            }
         }
         var d = fleet.get(selected);
         var p = d.pos();
@@ -98,9 +122,20 @@ final class FleetScreen extends Screen {
                 }
             }
         }
-        g.centeredText(font, label("pan"), ox, y + 162, MUTED);
+        if (d.leader() >= 0) {
+            g.fill(x + 129, y + 159, x + 297, y + 175, 0xFF243E46);
+            g.centeredText(font, label("spacing" + d.spacing()), ox, y + 163, CYAN);
+        } else {
+            g.centeredText(font, label("pan"), ox, y + 162, MUTED);
+        }
+        d = control(d);
         button(g, x + 129, y + 177, d.reachable() ? "link" : "offline", d.reachable());
-        button(g, x + 216, y + 177, "recall", d.health() > 0);
+        button(g, x + 216, y + 177, d.leader() >= 0 ? "recall_group" : "recall", d.health() > 0);
+    }
+
+    private FleetPayload.Entry control(FleetPayload.Entry selected) {
+        for (var entry : fleet) if (entry.id() == selected.leader()) return entry;
+        return selected;
     }
 
     private void button(GuiGraphicsExtractor g, int x, int y, String key, boolean enabled) {
@@ -110,15 +145,23 @@ final class FleetScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != 0 || fleet.isEmpty()) return false;
+        if (event.button() != 0) return false;
         double x = event.x() - left(), y = event.y() - top();
+        if (data.stored() > 0 && y >= 201 && y < 221 && (x >= 129 && x < 210 || x >= 216 && x < 297)) {
+            ClientPacketDistributor.sendToServer(new LaunchRequest(data.box(), x >= 216));
+            return true;
+        }
+        if (fleet.isEmpty()) return false;
         if (x >= 6 && x < 122 && y >= 23 && y < 23 + fleet.size() * 19) {
             select((int) (y - 23) / 19);
         } else if (x >= 129 && x < 297 && y >= 22 && y < 158) {
             cx += (int) Math.floor((x - 213) / zoom);
             cz += (int) Math.floor((y - 90) / zoom);
+        } else if (x >= 129 && x < 297 && y >= 159 && y < 175 && fleet.get(selected).leader() >= 0) {
+            ClientPacketDistributor.sendToServer(new DroneActionPayload(DroneActionPayload.ACTION_SPACING,
+                    fleet.get(selected).leader()));
         } else if (y >= 177 && y < 197) {
-            var d = fleet.get(selected);
+            var d = control(fleet.get(selected));
             int action;
             if (x >= 129 && x < 210 && d.reachable()) action = DroneActionPayload.ACTION_ENTER;
             else if (x >= 216 && x < 297 && d.health() > 0) action = DroneActionPayload.ACTION_RECALL;

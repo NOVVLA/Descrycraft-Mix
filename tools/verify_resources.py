@@ -57,7 +57,12 @@ def main():
     )
     assert not tag.get("replace", False), "Mining tag must preserve other blocks"
     assert "descrycraft:module_workbench" in tag["values"]
-    print(f"Verified {len(items)} item definitions, {len(recipes)} recipes and the workbench mining tag")
+    assert "descrycraft:launch_box" in tag["values"]
+    block = json.loads((ASSETS / "models/block/launch_box.json").read_text())
+    for texture in block["textures"].values():
+        assert (ASSETS / "textures" / (texture.split(":")[1] + ".png")).is_file()
+    assert json.loads((ASSETS / "blockstates/launch_box.json").read_text())["variants"][""]["model"] == "descrycraft:block/launch_box"
+    print(f"Verified {len(items)} item definitions, {len(recipes)} recipes, launch box resources and mining tags")
 
 
 if __name__ == "__main__":

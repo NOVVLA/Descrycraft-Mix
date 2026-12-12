@@ -118,7 +118,7 @@ public final class DescrycraftConfig {
             builder.comment("无人机本体：速度、链路、投掷与生命").push("drone");
             maxDeployed = builder
                     .comment("每名玩家同时可以放飞的无人机数量")
-                    .defineInRange("maxDeployed", 4, 1, 8);
+                    .defineInRange("maxDeployed", 8, 1, 8);
             linkRange = builder
                     .comment("操控者与无人机相距多远时链路断开（格）")
                     .defineInRange("linkRange", 64.0D, 8.0D, 256.0D);

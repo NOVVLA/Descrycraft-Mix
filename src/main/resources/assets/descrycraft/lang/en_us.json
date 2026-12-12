@@ -207,5 +207,20 @@
   "fleet.descrycraft.link": "Pilot",
   "fleet.descrycraft.offline": "Offline",
   "fleet.descrycraft.recall": "Recall",
-  "fleet.descrycraft.blocked": "Not enough clearance for the sling"
+  "fleet.descrycraft.blocked": "Not enough clearance for the sling",
+  "block.descrycraft.launch_box": "Launch Box",
+  "item.descrycraft.launch_box": "Launch Box",
+  "fleet.descrycraft.box": "Box · %s stored",
+  "fleet.descrycraft.stored": "Box %s / 4 · %s in stack",
+  "fleet.descrycraft.full": "This box is full. Use the other level.",
+  "fleet.descrycraft.one": "Launch one",
+  "fleet.descrycraft.all": "Launch all",
+  "fleet.descrycraft.recall_group": "Recall group",
+  "fleet.descrycraft.lead": "Lead",
+  "fleet.descrycraft.spacing0": "Spacing · Tight  ↻",
+  "fleet.descrycraft.spacing1": "Spacing · Normal  ↻",
+  "fleet.descrycraft.spacing2": "Spacing · Wide  ↻",
+  "fleet.descrycraft.failed": "Check power, line of sight, clearance and deployment limit",
+  "fleet.descrycraft.launched": "Launched %s drone(s)",
+  "fleet.descrycraft.sight": "Open the remote in sight of your launch box"
 }

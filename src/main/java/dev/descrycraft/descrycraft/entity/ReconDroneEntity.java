@@ -90,7 +90,7 @@ public class ReconDroneEntity extends Entity {
     // ------------------------------------------------------------------ tuning
 
     /** How many drones one player may have out in the world at the same time. */
-    public static int MAX_DEPLOYED = 4;
+    public static int MAX_DEPLOYED = 8;
 
     /** How far the pilot may wander away from the drone before the link drops. */
     public static double LINK_RANGE = 64.0D;
@@ -582,6 +582,20 @@ public class ReconDroneEntity extends Entity {
     private static final EntityDataAccessor<Integer> DATA_RECALL_TICKS =
             SynchedEntityData.defineId(ReconDroneEntity.class, EntityDataSerializers.INT);
 
+    public final Swarm swarm = new Swarm(this);
+
+    @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        swarm.added();
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        swarm.removed();
+        super.onRemovedFromLevel();
+    }
+
     public final SurfaceSurvey survey = new SurfaceSurvey();
 
     public void loadSurvey(ItemStack stack) {
@@ -847,6 +861,7 @@ public class ReconDroneEntity extends Entity {
         this.setModules(saved);
         this.setModulesOff(input.getIntOr("ModulesOff", 0));
         // The pack, with however much charge was left in it.
+        swarm.read(input);
         input.read("Survey", SurfaceSurvey.Log.CODEC).ifPresent(survey::restore);
         input.read("Battery", ItemStack.CODEC).ifPresent(this::setBattery);
         // A drone never stays linked across a reload.
@@ -858,6 +873,7 @@ public class ReconDroneEntity extends Entity {
         output.storeNullable("Owner", UUIDUtil.CODEC, this.getOwnerUUID());
         output.putBoolean("Thrown", this.thrown);
         if (!isAttackDrone()) output.store("Survey", SurfaceSurvey.Log.CODEC, survey.snapshot());
+        swarm.write(output);
         output.putFloat("Health", this.getHealth());
         output.putBoolean("LegacyAttackHull", this.entityData.get(DATA_LEGACY_HULL));
         output.putInt("Modules", this.getModules());
@@ -1448,6 +1464,7 @@ public class ReconDroneEntity extends Entity {
 
     // A wreck is the same saved entity. It keeps its battery, boards and survey until collected.
     private void destroyDrone() {
+        swarm.removed();
         this.thrown = false;
         setFollowing(false);
         entityData.set(DATA_CHARGING, false);
@@ -1698,7 +1715,10 @@ public class ReconDroneEntity extends Entity {
             return;
         }
 
-        if (this.thrown && pilot == null) {
+        boolean wing = swarm.fly();
+        if (wing) {
+            this.thrown = false;
+        } else if (this.thrown && pilot == null) {
             this.tickThrown();
         } else if (this.isFollowing() && pilot == null) {
             // 跟随只在没人驾驶时接管：驾驶员一接管，位置就归客户端主导了（见 handleMove），
@@ -1729,7 +1749,7 @@ public class ReconDroneEntity extends Entity {
             this.entityData.set(DATA_MARKS, 0);
             return;
         }
-        if (tickCount % 5 == 0 && (pilot != null || thrown || isFollowing() || tickCount % 40 == 0)) {
+        if (tickCount % 5 == 0 && (pilot != null || wing || thrown || isFollowing() || tickCount % 40 == 0)) {
             survey.sample(serverLevel, this);
         }
         if (++this.scanTimer >= SCAN_INTERVAL) {
@@ -2922,7 +2942,7 @@ public class ReconDroneEntity extends Entity {
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return passenger instanceof Player player && isOwnedBy(player) && hasModule(DroneModules.SLING)
+        return swarm.leader() == this && passenger instanceof Player player && isOwnedBy(player) && hasModule(DroneModules.SLING)
                 && !isVehicle() && !isCharging() && !isDestroyed() && !isDetonated() && !isRecalling();
     }
 
@@ -3130,7 +3150,7 @@ public class ReconDroneEntity extends Entity {
     }
 
     public boolean linkable(Player player) {
-        return isOwnedBy(player) && level() == player.level() && !isRemoved() && !isDestroyed()
+        return swarm.leader() == this && isOwnedBy(player) && level() == player.level() && !isRemoved() && !isDestroyed()
                 && !isDetonated() && !isCharging() && !isRecalling() && !player.isSpectator()
                 && (!player.isPassenger() || player.getVehicle() == this)
                 && (!isVehicle() || getFirstPassenger() == player)
@@ -3163,7 +3183,7 @@ public class ReconDroneEntity extends Entity {
 
     @Nullable
     public static ReconDroneEntity findDeployed(Player player) {
-        return fleet(player).stream().filter(d -> d.level() == player.level() && !d.isDestroyed() && !d.isDetonated())
+        return fleet(player).stream().filter(d -> d.swarm.leader() == d && d.level() == player.level() && !d.isDestroyed() && !d.isDetonated())
                 .min(Comparator.comparingDouble(d -> d.isPilotedBy(player) ? -1 : d.distanceToSqr(player)))
                 .orElse(null);
     }
