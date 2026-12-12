@@ -2,6 +2,13 @@
 
 继续开发 Minecraft 26.3 请使用 `dev/Drone-Flight-Overhaul`。默认分支 `main` 的游戏代码仍为 1.21.1。
 
+## 1.0.2（开发版，2026-12-12）
+
+- 新增战壕潜望镜、贴眼模型和诱饵模块。[查看操作](README.md#战壕潜望镜与共享标记)与[合成配方](docs/recipes.md)。
+- 开镜时按 Q 向同维度所有玩家共享生物标记，显示发光轮廓和实时地图位置。原版地图、遥控器和飞控眼镜都不要求预先测绘。
+- 按 M 共享地点，仅向佩戴飞控眼镜的玩家同步。遥控器增加标记派遣，支持侦察、红光诱敌与撞击。服务器验证视线、标记编号、机主、机体和模块状态。
+- 网络协议升级为 10。客户端与服务端都需要更新到 1.0.2。新增 ScopeCheck 和 ScopeOrderCheck 专用服务端回归。
+
 ## 1.0.1（开发版，2026-12-12）
 
 [功能提交 2d47530](https://github.com/NOVVLA/Descrycraft-Mix/commit/2d4753030ad52e4fb755310cf815352d52caf082) · [与 1.0.0 对比](https://github.com/NOVVLA/Descrycraft-Mix/compare/1.0.0...2d4753030ad52e4fb755310cf815352d52caf082)

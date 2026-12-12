@@ -64,6 +64,8 @@ def boot(commands):
         text = "".join(log)
         assert "Verified inventory bench" in text and "Verified goggle ground" in text, "Bench or goggles failed"
         assert "Verified Gaussian dependency" in text, "Gaussian splat checks did not complete"
+        assert "Verified scope orders" in text, "Dispatch checks did not complete"
+        assert "Verified periscope height" in text, "Periscope checks did not complete"
         assert "Verified jet throttle, wear, collision and broadcast range" in text, "Jet checks did not complete"
         assert "Verified stacked launch, sight, inventory, spacing and succession" in text, "Launch checks did not complete"
         assert "Verified impact, cover and smoke volume" in text, "Impact checks did not complete"

@@ -3,7 +3,9 @@ package dev.descrycraft.descrycraft.network;
 import dev.descrycraft.descrycraft.entity.ReconDroneEntity;
 import dev.descrycraft.descrycraft.item.DroneModules;
 import dev.descrycraft.descrycraft.server.DroneSettings;
+import dev.descrycraft.descrycraft.server.ScopeMarks;
 import dev.descrycraft.descrycraft.server.DroneFitting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -41,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public final class ModNetwork {
-    public static final String VERSION = "9";
+    public static final String VERSION = "10";
 
     private ModNetwork() {
     }
@@ -71,6 +73,7 @@ public final class ModNetwork {
         if (FMLEnvironment.getDist() == Dist.DEDICATED_SERVER) {
             registrar.playToClient(DroneLinkPayload.TYPE, DroneLinkPayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(DroneScanPayload.TYPE, DroneScanPayload.STREAM_CODEC, ModNetwork::ignore);
+            registrar.playToClient(ScopePayload.TYPE, ScopePayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(GogglePayload.TYPE, GogglePayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(FleetPayload.TYPE, FleetPayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(FitProgress.TYPE, FitProgress.STREAM_CODEC, ModNetwork::ignore);
@@ -183,6 +186,15 @@ public final class ModNetwork {
                 drone.setPilotId(player.getId());
                 drone.setDeltaMovement(Vec3.ZERO);
                 sendLinkState(player, drone.getId(), true);
+            }
+            case DroneActionPayload.ACTION_MARK, DroneActionPayload.ACTION_SPOT ->
+                    ScopeMarks.mark(player, payload.action() == DroneActionPayload.ACTION_SPOT);
+            case DroneActionPayload.ACTION_SCOUT, DroneActionPayload.ACTION_LURE, DroneActionPayload.ACTION_IMPACT -> {
+                BlockPos point = ScopeMarks.waypoint(player, payload.markId());
+                boolean sent = point != null && LaunchRequest.authorized(player)
+                        && level.getEntity(payload.droneId()) instanceof ReconDroneEntity drone
+                        && drone.dispatch(player, point, payload.action());
+                player.sendOverlayMessage(Component.translatable(sent ? "scope.descrycraft.sent" : "scope.descrycraft.unavailable"));
             }
             case DroneActionPayload.ACTION_SPACING -> {
                 if (LaunchRequest.authorized(player) && level.getEntity(payload.droneId()) instanceof ReconDroneEntity drone

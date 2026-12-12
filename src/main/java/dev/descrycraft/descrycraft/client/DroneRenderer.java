@@ -96,7 +96,7 @@ public class DroneRenderer extends EntityRenderer<ReconDroneEntity, DroneRenderS
         state.hurt = entity.getHurtTime() > 0;
         // A charge has armed the warhead and a detonation is already counting down, so both show
         // the alarm sheet. Everything else stays on the cyan running lights.
-        state.glowRed = entity.isAttackDrone() || entity.isCharging() || entity.isDetonated();
+        state.glowRed = entity.isLuring() || entity.isAttackDrone() || entity.isCharging() || entity.isDetonated();
         state.lightCoords = getPackedLightCoords(entity, partialTick);
         state.wreck = entity.isDestroyed();
         state.rig = state.wreck ? Map.of() : DroneRig.of(entity, partialTick);

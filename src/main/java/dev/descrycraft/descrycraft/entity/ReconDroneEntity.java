@@ -583,6 +583,10 @@ public class ReconDroneEntity extends Entity {
     private static final EntityDataAccessor<Integer> DATA_RECALL_TICKS =
             SynchedEntityData.defineId(ReconDroneEntity.class, EntityDataSerializers.INT);
 
+    private static final EntityDataAccessor<Boolean> LURING =
+            SynchedEntityData.defineId(ReconDroneEntity.class, EntityDataSerializers.BOOLEAN);
+    private @Nullable ScopeOrder order;
+
     public final Swarm swarm = new Swarm(this);
 
     @Override
@@ -852,6 +856,7 @@ public class ReconDroneEntity extends Entity {
         builder.define(DATA_OWNER, "");
         builder.define(DATA_BATTERY, ItemStack.EMPTY);
         builder.define(DATA_RECALL_TICKS, 0);
+        builder.define(LURING, false);
         builder.define(DATA_FOLLOWING, false);
     }
 
@@ -926,6 +931,7 @@ public class ReconDroneEntity extends Entity {
     }
 
     public void setPilotId(int id) {
+        if (id >= 0) stopOrder();
         if (id < 0) {
             entityData.set(THROTTLE, 0);
             BroadcastView.end(this);
@@ -1222,6 +1228,7 @@ public class ReconDroneEntity extends Entity {
         if (isDestroyed() || isDetonated() || isVehicle() || this.isRecalling() || this.isCharging() || this.isRemoved()) {
             return false;
         }
+        stopOrder();
         this.entityData.set(DATA_RECALL_TICKS, 1);
         return true;
     }
@@ -1374,6 +1381,7 @@ public class ReconDroneEntity extends Entity {
      * 无人机停在原地时速度本来就该是零，留着只会让它在重新跟上的第一刻窜一下。
      */
     public void setFollowing(boolean following) {
+        if (following) stopOrder();
         if (this.isFollowing() == following) {
             return;
         }
@@ -1481,6 +1489,7 @@ public class ReconDroneEntity extends Entity {
 
     // A wreck is the same saved entity. It keeps its battery, boards and survey until collected.
     private void destroyDrone() {
+        stopOrder();
         swarm.removed();
         this.thrown = false;
         setFollowing(false);
@@ -1681,6 +1690,27 @@ public class ReconDroneEntity extends Entity {
 
     // ------------------------------------------------------------------ server
 
+    public boolean isLuring() {
+        return entityData.get(LURING);
+    }
+
+    public boolean dispatch(ServerPlayer owner, BlockPos block, int action) {
+        var request = new ScopeOrder(block.immutable(), action, owner.level().getGameTime() + 1200);
+        if (!request.available(this, owner)) return false;
+        setFollowing(false);
+        thrown = false;
+        order = request;
+        entityData.set(LURING, request.lure());
+        return true;
+    }
+
+    private void stopOrder() {
+        if (order == null) return;
+        order = null;
+        entityData.set(LURING, false);
+        setDeltaMovement(Vec3.ZERO);
+    }
+
     private void serverTick() {
         if (!(this.level() instanceof ServerLevel serverLevel)) {
             return;
@@ -1733,6 +1763,7 @@ public class ReconDroneEntity extends Entity {
             return;
         }
 
+        if (order != null && (isVehicle() || swarm.leader() != this)) stopOrder();
         boolean wing = swarm.fly();
         if (pilot != null && jet() && !wing) {
             this.thrown = false;
@@ -1742,6 +1773,10 @@ public class ReconDroneEntity extends Entity {
             if (isDestroyed() || isDetonated()) return;
         } else if (wing) {
             this.thrown = false;
+        } else if (order != null) {
+            var owner = getOwnerPlayer(serverLevel);
+            if (owner == null || !order.tick(serverLevel, this, owner)) stopOrder();
+            if (isDestroyed() || isDetonated()) return;
         } else if (this.thrown && pilot == null) {
             this.tickThrown();
         } else if (this.isFollowing() && pilot == null) {
@@ -1783,7 +1818,7 @@ public class ReconDroneEntity extends Entity {
             ServerPlayer owner = getOwnerPlayer(serverLevel);
             boolean feed = GogglePayload.worn(owner) && owner.level() == serverLevel && owner.isAlive()
                     && distanceToSqr(owner) <= linkRange() * linkRange();
-            if (feed || pilot != null || wing || thrown || isFollowing() || tickCount % 40 == 0) {
+            if (feed || order != null || pilot != null || wing || thrown || isFollowing() || tickCount % 40 == 0) {
                 var samples = survey.sample(serverLevel, this, feed);
                 if (feed) {
                     boolean gaussian = hasModule(DroneModules.GAUSSIAN);
@@ -2327,7 +2362,7 @@ public class ReconDroneEntity extends Entity {
         detonate(level, at, null);
     }
 
-    private void detonate(ServerLevel level, Vec3 at, @Nullable BlockPos contact) {
+    void detonate(ServerLevel level, Vec3 at, @Nullable BlockPos contact) {
         this.entityData.set(DATA_CHARGING, false);
         this.setDeltaMovement(Vec3.ZERO);
         this.detonating = true;

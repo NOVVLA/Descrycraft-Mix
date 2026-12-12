@@ -38,6 +38,24 @@ def main():
         assert model == f"descrycraft:item/{name}", name
         assert (ASSETS / "models/item" / f"{name}.json").is_file(), name
 
+    scope = json.loads((ASSETS / "models/item/periscope.json").read_text())
+    parts = {part["name"]: part for part in scope["elements"]}
+    for part in scope["elements"]:
+        for lo, hi in zip(part["from"], part["to"]):
+            assert -16 <= lo < hi <= 32, part
+        for face in part["faces"].values():
+            assert face["texture"].removeprefix("#") in scope["textures"], face
+    # Vanilla applies a 0.625 scale at the head. The player's eyes are 0.18 below the crown.
+    def height(name):
+        part = parts[name]
+        return (part["from"][1] + part["to"][1]) * 0.5
+    span = (height("objective") - height("eyepiece")) * scope["display"]["head"]["scale"][1] * 0.625 / 16
+    assert abs(span - 2.68) < 0.02, "Scope model and elevated camera disagree"
+    for language in ("en_us", "zh_cn"):
+        keys = json.loads((ASSETS / "lang" / f"{language}.json").read_text(encoding="utf-8"))
+        for item in ("periscope", "lure_module"):
+            assert f"item.descrycraft.{item}" in keys and f"item.descrycraft.{item}.desc" in keys
+
     recipes = list((RESOURCES / "data/descrycraft/recipe").glob("*.json"))
     for path in recipes:
         recipe = json.loads(path.read_text())

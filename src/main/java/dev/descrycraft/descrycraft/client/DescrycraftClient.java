@@ -6,6 +6,7 @@ import dev.descrycraft.descrycraft.network.DroneLinkPayload;
 import dev.descrycraft.descrycraft.network.ModNetwork;
 import dev.descrycraft.descrycraft.network.FitProgress;
 import dev.descrycraft.descrycraft.network.FleetPayload;
+import dev.descrycraft.descrycraft.network.ScopePayload;
 import dev.descrycraft.descrycraft.network.GogglePayload;
 import dev.descrycraft.descrycraft.network.SmokePayload;
 import dev.descrycraft.descrycraft.network.DroneScanPayload;
@@ -31,6 +32,7 @@ public final class DescrycraftClient {
 
     public DescrycraftClient(IEventBus modBus, ModContainer container) {
         modBus.addListener(DescrycraftClient::registerRenderers);
+        modBus.addListener(ScopeOverlay::register);
         modBus.addListener(DescrycraftClient::registerReloadListeners);
         modBus.addListener(DescrycraftClient::registerKeys);
         modBus.addListener(HeldDroneModel::register);
@@ -119,6 +121,7 @@ public final class DescrycraftClient {
         event.register(KeyMappings.RECALL);
         event.register(KeyMappings.ROLL);
         event.register(KeyMappings.DETONATE);
+        event.register(KeyMappings.MARK);
         event.register(KeyMappings.FOLLOW);
     }
 
@@ -128,6 +131,7 @@ public final class DescrycraftClient {
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         event.registrar(ModNetwork.VERSION)
+                .playToClient(ScopePayload.TYPE, ScopePayload.STREAM_CODEC, ScopeOverlay::receive)
                 .playToClient(GogglePayload.TYPE, GogglePayload.STREAM_CODEC, FlightGoggles::receive)
                 .playToClient(FleetPayload.TYPE, FleetPayload.STREAM_CODEC, FleetScreen::open)
                 .playToClient(FitProgress.TYPE, FitProgress.STREAM_CODEC, FittingAnimation::receive)

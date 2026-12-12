@@ -97,7 +97,7 @@ public final class SurfaceSurvey {
         return batch;
     }
 
-    private static Vec3 loadedEnd(ServerLevel level, Vec3 eye, Vec3 end) {
+    public static Vec3 loadedEnd(ServerLevel level, Vec3 eye, Vec3 end) {
         BlockPos a = BlockPos.containing(eye), b = BlockPos.containing(end);
         // A distant unloaded chunk must not hide a wall immediately in front of the camera.
         while (!level.hasChunksAt(Math.min(a.getX(), b.getX()), Math.min(a.getZ(), b.getZ()),

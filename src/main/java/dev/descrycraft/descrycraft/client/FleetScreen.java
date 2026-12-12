@@ -7,6 +7,7 @@ import dev.descrycraft.descrycraft.item.DroneModules;
 import java.util.ArrayList;
 import dev.descrycraft.descrycraft.network.DroneActionPayload;
 import dev.descrycraft.descrycraft.network.FleetPayload;
+import dev.descrycraft.descrycraft.network.ScopePayload;
 import dev.descrycraft.descrycraft.network.LaunchRequest;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -26,12 +27,20 @@ final class FleetScreen extends Screen {
     private final FleetPayload data;
     private final List<FleetPayload.Entry> fleet;
     private int selected, zoom = 5, cx, cz;
+    private int dispatchId;
+    private boolean dispatching;
 
     private FleetScreen(FleetPayload data) {
         super(label("title"));
         this.data = data;
         fleet = data.entries();
         if (!fleet.isEmpty()) select(0);
+        else {
+            var center = Minecraft.getInstance().player.blockPosition();
+            cx = center.getX();
+            cz = center.getZ();
+            zoom = 1;
+        }
     }
 
     static void open(FleetPayload data, IPayloadContext context) {
@@ -52,6 +61,7 @@ final class FleetScreen extends Screen {
     }
 
     private void select(int row) {
+        dispatching = false;
         selected = row;
         var entry = fleet.get(row);
         var tiles = entry.survey().tiles();
@@ -85,7 +95,13 @@ final class FleetScreen extends Screen {
             g.centeredText(font, label("sight"), x + 154, y + 208, MUTED);
         }
         if (fleet.isEmpty()) {
-            g.centeredText(font, label("empty"), x + 154, y + 97, MUTED);
+            g.centeredText(font, label("empty"), x + 154, y + 28, MUTED);
+            if (ScopeOverlay.any()) {
+                g.fill(x + 16, y + 45, x + 292, y + 173, 0xFF061117);
+                g.outline(x + 152, y + 107, 5, 5, INK);
+                ScopeOverlay.map(g, x + 154, y + 109, 134, 60, cx, cz, zoom);
+                g.centeredText(font, label("legend"), x + 154, y + 180, MUTED);
+            }
             return;
         }
         for (int i = 0; i < fleet.size(); i++) {
@@ -103,7 +119,17 @@ final class FleetScreen extends Screen {
         var d = fleet.get(selected);
         var p = d.pos();
         g.text(font, label("status", d.health(), d.battery()), x + 131, y + 8, INK, false);
-        g.text(font, p.getX() + " / " + p.getY() + " / " + p.getZ(), x + 9, y + 181, MUTED, false);
+        var points = ScopeOverlay.points();
+        if (points.isEmpty()) {
+            dispatching = false;
+            g.text(font, p.getX() + " / " + p.getY() + " / " + p.getZ(), x + 9, y + 181, MUTED, false);
+        } else {
+            g.fill(x + 6, y + 177, x + 122, y + 197, 0xFF453C29);
+            g.centeredText(font, label(dispatching ? "back" : "orders"), x + 64, y + 183, ScopeOverlay.GOLD);
+            if (mx >= x + 6 && mx < x + 122 && my >= y + 177 && my < y + 197) {
+                g.setComponentTooltipForNextFrame(font, List.of(Component.literal(p.toShortString())), mx, my);
+            }
+        }
         int ox = x + 213, oz = y + 101;
         int count = Integer.bitCount(d.modules());
         g.fill(x + 129, y + 22, x + 297, y + 39, 0xFF193740);
@@ -142,12 +168,28 @@ final class FleetScreen extends Screen {
             g.setComponentTooltipForNextFrame(font, lines, mx, my);
         }
         g.fill(ox - 84, oz - 60, ox + 84, oz + 56, 0xFF061117);
+        if (dispatching) {
+            var unit = control(d);
+            var mark = current(points);
+            if (mark == null) {
+                g.centeredText(font, label("expired"), ox, y + 78, MUTED);
+            } else {
+                g.fill(x + 133, y + 46, x + 293, y + 70, 0xFF453C29);
+                g.centeredText(font, "<  " + mark.name() + "  >", ox, y + 54, ScopeOverlay.GOLD);
+                g.centeredText(font, mark.pos().toShortString(), ox, y + 80, INK);
+                g.centeredText(font, label(unit.attack() ? "attack" : "recon", unit.id()), ox, y + 99, CYAN);
+                button(g, x + 129, y + 122, unit.attack() ? "impact" : "scout", ready(unit));
+                button(g, x + 216, y + 122, "lure", ready(unit) && lure(unit));
+                g.centeredText(font, label(lure(unit) ? "choose" : "need_lure"), ox, y + 161, MUTED);
+            }
+            return;
+        }
         for (int i = -3; i <= 3; i++) {
             g.fill(ox + i * 16, oz - 60, ox + i * 16 + 1, oz + 56, 0xFF12292F);
             g.fill(ox - 84, oz + i * 16, ox + 84, oz + i * 16 + 1, 0xFF12292F);
         }
         if (d.attack() || d.survey().tiles().isEmpty()) {
-            g.centeredText(font, label(d.attack() ? "unsupported" : "waiting"), ox, oz, MUTED);
+            if (!ScopeOverlay.any()) g.centeredText(font, label(d.attack() ? "unsupported" : "waiting"), ox, oz, MUTED);
         } else {
             g.text(font, "N", ox - 3, oz - 58, CYAN, false);
             for (var tile : d.survey().tiles()) {
@@ -164,6 +206,7 @@ final class FleetScreen extends Screen {
                 }
             }
         }
+        ScopeOverlay.map(g, ox, oz, 80, 52, cx, cz, zoom);
         if (d.leader() >= 0) {
             g.fill(x + 129, y + 159, x + 297, y + 175, 0xFF243E46);
             g.centeredText(font, label("spacing" + d.spacing()), ox, y + 163, CYAN);
@@ -173,6 +216,19 @@ final class FleetScreen extends Screen {
         d = control(d);
         button(g, x + 129, y + 177, d.reachable() ? "link" : "offline", d.reachable());
         button(g, x + 216, y + 177, d.leader() >= 0 ? "recall_group" : "recall", d.health() > 0);
+    }
+
+    private ScopePayload.Waypoint current(List<ScopePayload.Waypoint> points) {
+        for (var point : points) if (point.id() == dispatchId) return point;
+        return null;
+    }
+
+    private boolean ready(FleetPayload.Entry unit) {
+        return unit.reachable() && unit.battery() > 0 && unit.health() > 0;
+    }
+
+    private boolean lure(FleetPayload.Entry unit) {
+        return DroneModules.has(unit.modules() & ~unit.off(), DroneModules.LURE);
     }
 
     private FleetPayload.Entry control(FleetPayload.Entry selected) {
@@ -193,9 +249,38 @@ final class FleetScreen extends Screen {
             ClientPacketDistributor.sendToServer(new LaunchRequest(data.box(), x >= 216));
             return true;
         }
-        if (fleet.isEmpty()) return false;
+        if (fleet.isEmpty()) {
+            if (x >= 16 && x < 292 && y >= 45 && y < 173) {
+                cx += (int) Math.floor((x - 154) / zoom);
+                cz += (int) Math.floor((y - 109) / zoom);
+            }
+            return true;
+        }
+        var points = ScopeOverlay.points();
+        if (x >= 6 && x < 122 && y >= 177 && y < 197 && !points.isEmpty()) {
+            dispatching = !dispatching;
+            if (dispatching) dispatchId = points.getLast().id();
+            return true;
+        }
         if (x >= 6 && x < 122 && y >= 23 && y < 23 + fleet.size() * 19) {
             select((int) (y - 23) / 19);
+        } else if (dispatching) {
+            var mark = current(points);
+            if (mark == null) return true;
+            if (x >= 133 && x < 293 && y >= 46 && y < 70) {
+                int index = Math.floorMod(points.indexOf(mark) + (x < 213 ? -1 : 1), points.size());
+                dispatchId = points.get(index).id();
+            } else if (y >= 122 && y < 142) {
+                var unit = control(fleet.get(selected));
+                if (!ready(unit)) return true;
+                int action;
+                if (x >= 129 && x < 210) action = unit.attack()
+                        ? DroneActionPayload.ACTION_IMPACT : DroneActionPayload.ACTION_SCOUT;
+                else if (x >= 216 && x < 297 && lure(unit)) action = DroneActionPayload.ACTION_LURE;
+                else return true;
+                ClientPacketDistributor.sendToServer(new DroneActionPayload(action, unit.id(), mark.id()));
+                onClose();
+            }
         } else if (x >= 129 && x < 297 && y >= 41 && y < 158) {
             cx += (int) Math.floor((x - 213) / zoom);
             cz += (int) Math.floor((y - 101) / zoom);

@@ -2,6 +2,7 @@ package dev.descrycraft.descrycraft.registry;
 
 import dev.descrycraft.descrycraft.Descrycraft;
 import dev.descrycraft.descrycraft.item.BatteryItem;
+import dev.descrycraft.descrycraft.item.PeriscopeItem;
 import dev.descrycraft.descrycraft.item.RemoteItem;
 import dev.descrycraft.descrycraft.item.DroneModuleItem;
 import dev.descrycraft.descrycraft.item.DroneModules;
@@ -47,6 +48,10 @@ public final class ModItems {
             ITEMS.registerItem("smoke", properties -> new DroneModuleItem(properties,
                     DroneModules.SMOKE, 0), () -> new Item.Properties().stacksTo(16));
 
+    public static final DeferredItem<PeriscopeItem> PERISCOPE = ITEMS.registerItem("periscope",
+            PeriscopeItem::new, () -> new Item.Properties().stacksTo(1));
+    public static final DeferredItem<DroneModuleItem> LURE_MODULE = ITEMS.registerItem("lure_module",
+            p -> new DroneModuleItem(p, DroneModules.LURE, 0), () -> new Item.Properties().stacksTo(16));
     public static final DeferredItem<Item> FLIGHT_GOGGLES = ITEMS.registerSimpleItem("flight_goggles",
             () -> new Item.Properties().stacksTo(1).equippable(net.minecraft.world.entity.EquipmentSlot.HEAD));
 

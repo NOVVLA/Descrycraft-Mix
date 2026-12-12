@@ -123,12 +123,21 @@ final class FlightGoggles {
 
     static void render(GuiGraphicsExtractor g) {
         var mc = Minecraft.getInstance();
-        if (!enabled(mc) || world != mc.level || feeds.isEmpty()) return;
+        if (!enabled(mc) || (feeds.isEmpty() && !ScopeOverlay.any())) return;
         if (mc.getCameraEntity() instanceof ReconDroneEntity drone && drone.isDetonated()) return;
         Camera camera = mc.gameRenderer.mainCamera();
         if (!camera.isInitialized()) return;
         var view = new Projection(camera, g.guiWidth(), g.guiHeight(),
                 g.guiHeight() * 0.5 / Math.tan(Math.toRadians(camera.getFov()) * 0.5));
+        for (var mark : ScopeOverlay.points()) {
+            var point = mark.pos();
+            Pixel marker = view.project(Vec3.atCenterOf(point));
+            if (marker != null) {
+                g.outline(marker.x - 5, marker.y - 5, 11, 11, ScopeOverlay.GOLD);
+                g.centeredText(mc.font, mark.name() + " " + Math.round(camera.position().distanceTo(Vec3.atCenterOf(point))) + " m",
+                        marker.x, marker.y + 8, ScopeOverlay.GOLD);
+            }
+        }
         Feed focus = null;
         var cloud = new SplatOverlay(view, clock);
         double best = Double.MAX_VALUE;
@@ -152,7 +161,7 @@ final class FlightGoggles {
             }
         }
         cloud.submit(g);
-        if (focus == null) return;
+        if (focus == null && !ScopeOverlay.any()) return;
         for (var trail : tracks.values()) drawTrack(g, view, trail);
         drawMap(g, mc, focus);
     }
@@ -161,20 +170,23 @@ final class FlightGoggles {
         int scale = g.guiWidth() >= 480 && g.guiHeight() >= 300 ? 3 : 2;
         int radius = Math.clamp((g.guiHeight() / 2 - 72) / 2, 20, 15 * scale);
         int x = 13 + radius, y = g.guiHeight() / 2 - radius - 10;
-        var origin = feed.latest.center();
+        var origin = feed == null ? mc.player.blockPosition() : feed.latest.center();
         g.fill(x - radius - 2, y - radius - 15, x + radius + 3, y + radius + 3, 0xDA06121B);
         g.outline(x - radius - 2, y - radius - 15, 2 * radius + 5, 2 * radius + 18, 0xB641888B);
-        String mode = Component.translatable(feed.cloud != null ? "hud.descrycraft.gaussian"
-                : feed.latest.enhanced() ? "hud.descrycraft.cloud" : "hud.descrycraft.map").getString();
-        g.text(mc.font, mc.font.plainSubstrByWidth(mode + " #" + feed.latest.id(), 2 * radius - 9), x - radius + 1, y - radius - 12, CYAN, false);
+        String mode = feed == null ? Component.translatable("scope.descrycraft.contacts").getString()
+                : Component.translatable(feed.cloud != null ? "hud.descrycraft.gaussian"
+                : feed.latest.enhanced() ? "hud.descrycraft.cloud" : "hud.descrycraft.map").getString()
+                + " #" + feed.latest.id();
+        g.text(mc.font, mc.font.plainSubstrByWidth(mode, 2 * radius - 9), x - radius + 1, y - radius - 12, CYAN, false);
         g.text(mc.font, "N", x + radius - 6, y - radius - 12, CYAN, false);
-        for (var tile : feed.ground.values()) {
+        if (feed != null) for (var tile : feed.ground.values()) {
             int dx = tile.pos().getX() - origin.getX(), dz = tile.pos().getZ() - origin.getZ();
             if (Math.abs(dx) >= radius / scale || Math.abs(dz) >= radius / scale) continue;
             int tx = x + dx * scale, ty = y + dz * scale;
             g.fill(tx, ty, tx + scale, ty + scale, 0xFF000000 | tile.rgb());
         }
         g.outline(x - 2, y - 2, 5, 5, 0xFFFFFFFF);
+        ScopeOverlay.map(g, x, y, radius - 3, radius - 3, origin.getX(), origin.getZ(), scale);
     }
 
     record Projection(Camera camera, int width, int height, double focal) {

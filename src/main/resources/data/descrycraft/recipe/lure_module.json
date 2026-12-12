@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" T ", "CRC", " N "],
+  "key": {
+    "T": "minecraft:redstone_torch",
+    "C": "minecraft:copper_ingot",
+    "R": "minecraft:redstone",
+    "N": "minecraft:note_block"
+  },
+  "result": {"id": "descrycraft:lure_module", "count": 1}
+}

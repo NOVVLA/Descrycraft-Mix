@@ -165,6 +165,7 @@ public final class ClientEvents {
      */
     @SubscribeEvent
     public static void onClientTickPre(ClientTickEvent.Pre event) {
+        ScopeOverlay.input();
         DroneController.swallowUiKeys();
     }
 
@@ -285,6 +286,7 @@ public final class ClientEvents {
         FlightGoggles.tint(event.getGuiGraphics());
         DroneHud.render(event.getGuiGraphics());
         FlightGoggles.render(event.getGuiGraphics());
+        ScopeOverlay.reticle(event.getGuiGraphics());
         FittingAnimation.hud(event.getGuiGraphics());
         // 顺序有意：面罩先铺，标记后压。这样预警的红边框落在面罩的青色边框之上，
         // 而箱子标记不会被仪表盘盖住 —— 两者在操控时是同时存在的。
@@ -303,6 +305,7 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         DroneMarkerOverlay.clear();
+        ScopeOverlay.clear();
         FlightGoggles.clear();
         DroneDetectWarning.clear();
     }

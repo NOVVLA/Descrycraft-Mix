@@ -666,6 +666,20 @@ def build_signal_module_mk2_icon() -> Canvas:
     return canvas
 
 
+def build_lure_module_icon() -> Canvas:
+    canvas = Canvas(16, 16)
+    _module_board(canvas)
+    red = (247, 54, 50, 255)
+    canvas.fill(5, 9, 6, 2, GOLD)
+    canvas.fill(6, 6, 4, 3, red)
+    canvas.fill(7, 6, 2, 2, (255, 234, 202, 255))
+    for x in (3, 11):
+        canvas.fill(x, 7, 2, 1, red)
+        canvas.set(x + (x == 3), 4, red)
+    canvas.fill(7, 3, 2, 2, red)
+    return canvas
+
+
 def build_gaussian_module_icon() -> Canvas:
     canvas = Canvas(16, 16)
     _module_board(canvas)
@@ -987,6 +1001,7 @@ def main() -> None:
     write(build_signal_module_mk1_icon(), "textures", "item", "signal_module_mk1.png")
     write(build_signal_module_mk2_icon(), "textures", "item", "signal_module_mk2.png")
     write(build_flight_goggles_icon(), "textures", "item", "flight_goggles.png")
+    write(build_lure_module_icon(), "textures", "item", "lure_module.png")
     write(build_gaussian_module_icon(), "textures", "item", "gaussian_module.png")
     write(build_broadcast_module_icon(), "textures", "item", "broadcast_module.png")
     write(build_jet_module_icon(), "textures", "item", "jet_module.png")

@@ -51,6 +51,7 @@ public final class DroneModules {
     public static final int BROADCAST = 16384;
     public static final int JET = 32768;
     public static final int GAUSSIAN = 65536;
+    public static final int LURE = 131072;
     public static final int JET_LIFE = 6000 * 10;
     public static final int PAYLOADS = HIGH_EXPLOSIVE | SMOKE;
     public static final int RECON_ONLY = GAUSSIAN | SURVEY | GIMBAL | RECON_BOOST | ALERT_RADAR | CONTAINER_MARKER;
@@ -73,7 +74,7 @@ public final class DroneModules {
      * client, and the drone's tooltip walks the fitted bits. Both used to spell the flags out by
      * hand, which silently drops a new module the moment one is added - so they read this instead.
      */
-    public static final int ALL = BROADCAST | JET | GAUSSIAN | SURVEY | SLING | PAYLOADS | GIMBAL | SIGNAL_MK1 | SIGNAL_MK2 | SPEED
+    public static final int ALL = LURE | BROADCAST | JET | GAUSSIAN | SURVEY | SLING | PAYLOADS | GIMBAL | SIGNAL_MK1 | SIGNAL_MK2 | SPEED
             | RECON_BOOST | ALERT_RADAR | CONTAINER_MARKER | FOLLOW;
 
     /**
@@ -84,7 +85,7 @@ public final class DroneModules {
      * lookup below. It matches the creative tab's order, so a drone's tooltip lists its modules in
      * the same sequence the player picked them up in.
      */
-    public static final int[] FLAGS = {SURVEY, GAUSSIAN, SLING, HIGH_EXPLOSIVE, SMOKE, GIMBAL, RECON_BOOST, CONTAINER_MARKER, ALERT_RADAR,
+    public static final int[] FLAGS = {SURVEY, GAUSSIAN, LURE, SLING, HIGH_EXPLOSIVE, SMOKE, GIMBAL, RECON_BOOST, CONTAINER_MARKER, ALERT_RADAR,
             SIGNAL_MK1, SIGNAL_MK2, SPEED, FOLLOW, BROADCAST, JET};
 
     private DroneModules() {
@@ -204,6 +205,7 @@ public final class DroneModules {
     /** {@return the item that installs the given single-bit flag, or an empty stack} */
     public static ItemStack moduleStack(int flag) {
         return switch (flag) {
+            case LURE -> new ItemStack(ModItems.LURE_MODULE.get());
             case SURVEY -> new ItemStack(ModItems.SURVEY.get());
             case GAUSSIAN -> new ItemStack(ModItems.GAUSSIAN_MODULE.get());
             case SLING -> new ItemStack(ModItems.SLING.get());
