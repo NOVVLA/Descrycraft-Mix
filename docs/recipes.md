@@ -1,6 +1,6 @@
 # Descrycraft Mix 合成手册
 
-[返回玩法指南](../README.zh-Hans.md) · Minecraft Java 26.3 · Mix 1.0.0
+[返回玩法指南](../README.md#simplified-chinese) · Minecraft Java 26.3 · Mix 1.0.0
 
 每一栏对应工作台的一排，从左到右读。**·** 表示留空。每次合成得到 1 件，做第一架无人机要先做 4 次旋桨。
 
