@@ -108,7 +108,7 @@ public final class DroneMotorSound extends AbstractTickableSoundInstance {
 
     @Override
     public void tick() {
-        if (this.drone.isRemoved()) {
+        if (this.drone.isRemoved() || this.drone.isDestroyed()) {
             stop();
             return;
         }

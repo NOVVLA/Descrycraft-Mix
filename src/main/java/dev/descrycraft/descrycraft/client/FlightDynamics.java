@@ -23,6 +23,21 @@ final class FlightDynamics {
         return thrust / (1.0 + 0.65 * loss * loss);
     }
 
+    static double loadedStep(double step, boolean carrying) {
+        return carrying ? step * 0.32 : step;
+    }
+
+    static double flip(int remaining) {
+        if (remaining <= 0) return 0;
+        double t = 1 - remaining / 16.0;
+        return 360 * t * t * (3 - 2 * t);
+    }
+
+    static double bump(double blocked, double cruise) {
+        double ratio = Math.clamp((blocked - 0.06) / Math.max(0.01, cruise - 0.06), 0.0, 1.0);
+        return 39 * ratio * ratio;
+    }
+
     static double contact(double requested, double moved) {
         if (Math.abs(requested - moved) < 1.0E-6) {
             return requested;

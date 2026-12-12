@@ -11,12 +11,20 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.BlockPos;
 import dev.descrycraft.descrycraft.entity.DroneImpact;
+import dev.descrycraft.descrycraft.entity.ReconDroneEntity;
+import dev.descrycraft.descrycraft.entity.SurfaceSurvey;
+import dev.descrycraft.descrycraft.network.FleetPayload;
 import dev.descrycraft.descrycraft.registry.DroneEffects;
 import dev.descrycraft.descrycraft.server.SmokeClouds;
 import dev.descrycraft.descrycraft.network.SmokePayload;
 import dev.descrycraft.descrycraft.network.FitRequest;
 import dev.descrycraft.descrycraft.server.DroneFitting;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -33,7 +41,14 @@ public final class DroneInventoryCheck {
     @SubscribeEvent
     public static void verify(ServerStartedEvent event) {
         var level = event.getServer().overworld();
-        var player = FakePlayerFactory.getMinecraft(level);
+        // NeoForge FakePlayer rejects every mount. Use vanilla riding with an unconnected listener.
+        var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "SurveyCheck");
+        var player = new ServerPlayer(event.getServer(), level, profile, ClientInformation.createDefault());
+        new ServerGamePacketListenerImpl(event.getServer(), new Connection(PacketFlow.SERVERBOUND), player,
+                CommonListenerCookie.createInitial(profile, false)) {
+            @Override
+            public void send(net.minecraft.network.protocol.Packet<?> packet) {}
+        };
         var inv = player.getInventory();
         inv.clearContent();
         inv.setSelectedSlot(0);
@@ -135,6 +150,81 @@ public final class DroneInventoryCheck {
         var drone = ModEntities.ATTACK_DRONE.get().create(level, EntitySpawnReason.COMMAND);
         drone.setBattery(new ItemStack(ModItems.COPPER_BATTERY.get()));
         var center = new net.minecraft.world.phys.Vec3(8.5, 100.5, 8.5);
+        var scout = ModEntities.RECON_DRONE.get().create(level, EntitySpawnReason.COMMAND);
+        var second = ModEntities.ATTACK_DRONE.get().create(level, EntitySpawnReason.COMMAND);
+        player.setPos(center.add(0, 0, 1));
+        scout.setPos(center.add(0, 3, 0));
+        second.setPos(center.add(4, 3, 0));
+        for (var unit : new ReconDroneEntity[]{scout, second}) {
+            unit.setOwner(player);
+            unit.setBattery(new ItemStack(ModItems.COPPER_BATTERY.get()));
+            check(level.addFreshEntity(unit), "Could not deploy");
+        }
+        check(ReconDroneEntity.fleet(player).size() == 2, "Fleet missing drone");
+        int limit = ReconDroneEntity.MAX_DEPLOYED;
+        ReconDroneEntity.MAX_DEPLOYED = 2;
+        check(ReconDroneEntity.atDeploymentLimit(player), "Fleet cap ignored");
+        ReconDroneEntity.MAX_DEPLOYED = 4;
+        check(!ReconDroneEntity.atDeploymentLimit(player), "Second drone blocked");
+        ReconDroneEntity.MAX_DEPLOYED = limit;
+        check(ReconDroneEntity.findLinkable(level, player, second.getId()) == second, "Wrong selection");
+        second.setOwner(null);
+        check(ReconDroneEntity.findLinkable(level, player, second.getId()) == null, "Foreign selection fell back");
+        second.setOwner(player);
+        level.setBlockAndUpdate(origin, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(origin.below(), Blocks.DIAMOND_BLOCK.defaultBlockState());
+        scout.survey.sample(level, scout);
+        second.survey.sample(level, second);
+        check(second.survey.snapshot().tiles().isEmpty(), "Attack hull mapped terrain");
+        var base = scout.survey.snapshot().tiles();
+        check(!base.isEmpty() && base.stream().allMatch(t -> t.pos().getY() == SurfaceSurvey.UNKNOWN
+                && !t.block().getPath().equals("diamond_block")), "Hidden surface or height leaked");
+        scout.setModules(DroneModules.SURVEY | DroneModules.SLING);
+        scout.survey.sample(level, scout);
+        check(scout.survey.snapshot().tiles().stream().anyMatch(t -> t.pos().equals(origin)), "Missing elevation");
+        var packet = new FleetPayload(java.util.List.of(FleetPayload.Entry.of(scout, player), FleetPayload.Entry.of(second, player)));
+        var bytes = io.netty.buffer.Unpooled.buffer();
+        try {
+            FleetPayload.STREAM_CODEC.encode(bytes, packet);
+            check(FleetPayload.STREAM_CODEC.decode(bytes).equals(packet), "Fleet packet mismatch");
+        } finally {
+            bytes.release();
+        }
+        level.removeBlock(origin, false);
+        level.removeBlock(origin.below(), false);
+        player.setPos(center.add(0, 0, 0.5));
+        player.setShiftKeyDown(false);
+        scout.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND, center);
+        check(player.getVehicle() == scout && scout.isPilotedBy(player), "Sling attach failed");
+        level.setBlockAndUpdate(origin.above().east(), Blocks.STONE.defaultBlockState());
+        check(scout.clipSling(new net.minecraft.world.phys.Vec3(1,0,0)).x < 0.5, "Passenger crossed a wall");
+        level.removeBlock(origin.above().east(), false);
+        player.stopRiding();
+        check(!scout.isVehicle() && !scout.isPiloted(), "Dismount did not unlink");
+        scout.hurtServer(level, level.damageSources().generic(), 10000);
+        check(scout.isDestroyed() && !scout.isRemoved() && !scout.beginRecall()
+                && !scout.linkable(player), "Wreck was lost or operable");
+        level.setBlockAndUpdate(origin, Blocks.STONE.defaultBlockState());
+        for (int i = 0; i < 25; ++i) scout.tick();
+        check(Math.abs(scout.getY() - 101.0) < 0.01, "Wreck did not settle");
+        var report = net.minecraft.util.ProblemReporter.DISCARDING;
+        var savedWreck = net.minecraft.world.level.storage.TagValueOutput.createWithContext(report, level.registryAccess());
+        scout.saveWithoutId(savedWreck);
+        var restored = ModEntities.RECON_DRONE.get().create(level, EntitySpawnReason.COMMAND);
+        restored.load(net.minecraft.world.level.storage.TagValueInput.create(report, level.registryAccess(), savedWreck.buildResult()));
+        check(restored.isDestroyed() && restored.isOwnedBy(player) && restored.survey.snapshot().equals(scout.survey.snapshot())
+                && ItemStack.matches(restored.toStack(), scout.toStack()), "Wreck save lost data");
+        level.removeBlock(origin, false);
+        player.setShiftKeyDown(true);
+        scout.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND, center);
+        var recovered = inv.getItem(0);
+        check(scout.isRemoved() && DroneModules.of(recovered) == (DroneModules.SURVEY | DroneModules.SLING)
+                && !ReconDroneItem.batteryOf(recovered).isEmpty()
+                && scout.survey.snapshot().equals(recovered.get(ModDataComponents.SURVEY_LOG.get())), "Recovery lost data");
+        inv.clearContent();
+        player.setShiftKeyDown(false);
+        second.discard();
+        System.out.println("Verified fleet selection, survey, sling clearance and wreck recovery");
         for (int distance : new int[]{1, 6, -5, 10, 11, 3, 4}) {
             boolean heavy = distance == 3 || distance == 4;
             drone.setModules(heavy ? DroneModules.HIGH_EXPLOSIVE : 0);

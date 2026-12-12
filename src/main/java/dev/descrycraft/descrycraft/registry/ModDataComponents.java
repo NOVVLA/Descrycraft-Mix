@@ -1,6 +1,7 @@
 package dev.descrycraft.descrycraft.registry;
 
 import com.mojang.serialization.Codec;
+import dev.descrycraft.descrycraft.entity.SurfaceSurvey;
 import dev.descrycraft.descrycraft.Descrycraft;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -77,6 +78,11 @@ public final class ModDataComponents {
                             .persistent(Codec.INT)
                             .networkSynchronized(ByteBufCodecs.VAR_INT)
                             .build());
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<SurfaceSurvey.Log>> SURVEY_LOG =
+            DATA_COMPONENTS.register("survey_log", () -> DataComponentType.<SurfaceSurvey.Log>builder()
+                    .persistent(SurfaceSurvey.Log.CODEC)
+                    .networkSynchronized(ByteBufCodecs.fromCodec(SurfaceSurvey.Log.CODEC)).build());
 
     private ModDataComponents() {
     }

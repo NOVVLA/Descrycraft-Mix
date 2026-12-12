@@ -79,7 +79,7 @@ public class ReconDroneItem extends Item {
         }
 
         if (!level.isClientSide()) {
-            if (ReconDroneEntity.hasDeployed(player)) {
+            if (ReconDroneEntity.atDeploymentLimit(player)) {
                 player.sendOverlayMessage(
                         net.minecraft.network.chat.Component.translatable("message.descrycraft.limit"));
                 return InteractionResult.FAIL;
@@ -92,6 +92,7 @@ public class ReconDroneItem extends Item {
             Vec3 spawn = Vec3.atCenterOf(target);
             drone.snapTo(spawn.x, spawn.y, spawn.z, player.getYRot(), 0.0F);
             drone.setOwner(player);
+            drone.loadSurvey(context.getItemInHand());
             // Whatever was fitted at the bench flies with it.
             drone.setModules(DroneModules.of(context.getItemInHand()));
             drone.setModulesOff(DroneModules.offOf(context.getItemInHand()));
@@ -124,7 +125,7 @@ public class ReconDroneItem extends Item {
         }
 
         if (!level.isClientSide()) {
-            if (ReconDroneEntity.hasDeployed(player)) {
+            if (ReconDroneEntity.atDeploymentLimit(player)) {
                 player.sendOverlayMessage(
                         net.minecraft.network.chat.Component.translatable("message.descrycraft.limit"));
                 return InteractionResult.FAIL;

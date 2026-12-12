@@ -2,6 +2,7 @@ package dev.descrycraft.descrycraft.registry;
 
 import dev.descrycraft.descrycraft.Descrycraft;
 import dev.descrycraft.descrycraft.item.BatteryItem;
+import dev.descrycraft.descrycraft.item.RemoteItem;
 import dev.descrycraft.descrycraft.item.DroneModuleItem;
 import dev.descrycraft.descrycraft.item.DroneModules;
 import dev.descrycraft.descrycraft.item.ReconDroneItem;
@@ -42,6 +43,13 @@ public final class ModItems {
     public static final DeferredItem<DroneModuleItem> SMOKE =
             ITEMS.registerItem("smoke", properties -> new DroneModuleItem(properties,
                     DroneModules.SMOKE, 0), () -> new Item.Properties().stacksTo(16));
+
+    public static final DeferredItem<RemoteItem> REMOTE = ITEMS.registerItem("remote", RemoteItem::new,
+            () -> new Item.Properties().stacksTo(1));
+    public static final DeferredItem<DroneModuleItem> SLING = ITEMS.registerItem("sling",
+            p -> new DroneModuleItem(p, DroneModules.SLING, 0), () -> new Item.Properties().stacksTo(16));
+    public static final DeferredItem<DroneModuleItem> SURVEY = ITEMS.registerItem("survey",
+            p -> new DroneModuleItem(p, DroneModules.SURVEY, 0), () -> new Item.Properties().stacksTo(16));
 
     public static final DeferredItem<DroneModuleItem> GIMBAL_MODULE =
             ITEMS.registerItem("gimbal_module", properties -> new DroneModuleItem(properties,

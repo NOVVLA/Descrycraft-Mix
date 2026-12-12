@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " I ",
+    "RSR",
+    " I "
+  ],
+  "key": {
+    "I": "minecraft:leather",
+    "R": "minecraft:redstone",
+    "S": "minecraft:lead"
+  },
+  "result": {
+    "id": "descrycraft:sling",
+    "count": 1
+  }
+}

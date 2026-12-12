@@ -41,7 +41,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public final class ModNetwork {
-    public static final String VERSION = "4";
+    public static final String VERSION = "5";
 
     private ModNetwork() {
     }
@@ -70,6 +70,7 @@ public final class ModNetwork {
         if (FMLEnvironment.getDist() == Dist.DEDICATED_SERVER) {
             registrar.playToClient(DroneLinkPayload.TYPE, DroneLinkPayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(DroneScanPayload.TYPE, DroneScanPayload.STREAM_CODEC, ModNetwork::ignore);
+            registrar.playToClient(FleetPayload.TYPE, FleetPayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(FitProgress.TYPE, FitProgress.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(SmokePayload.TYPE, SmokePayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(DroneAlertPayload.TYPE, DroneAlertPayload.STREAM_CODEC, ModNetwork::ignore);
@@ -186,7 +187,7 @@ public final class ModNetwork {
                 sendLinkState(player, -1, false);
             }
             case DroneActionPayload.ACTION_THROW -> throwOne(level, player);
-            case DroneActionPayload.ACTION_RECALL -> recall(level, player);
+            case DroneActionPayload.ACTION_RECALL -> recall(player, payload.droneId());
             case DroneActionPayload.ACTION_INTERACT -> interact(level, player, payload.droneId());
             case DroneActionPayload.ACTION_CHARGE -> charge(level, player, payload.droneId());
             case DroneActionPayload.ACTION_DETONATE -> detonate(level, player, payload.droneId());
@@ -291,8 +292,10 @@ public final class ModNetwork {
                 player.getRandom().nextLong()));
     }
 
-    private static void recall(ServerLevel level, ServerPlayer player) {
-        ReconDroneEntity drone = ReconDroneEntity.findDeployed(player);
+    private static void recall(ServerPlayer player, int id) {
+        ReconDroneEntity drone = id < 0 ? ReconDroneEntity.findDeployed(player)
+                : player.level().getEntity(id) instanceof ReconDroneEntity selected && selected.isOwnedBy(player)
+                ? selected : null;
         if (drone == null) {
             player.sendOverlayMessage(Component.translatable("message.descrycraft.nothing_to_recall"));
             return;
@@ -405,6 +408,7 @@ public final class ModNetwork {
                 ? delta
                 : Entity.collideBoundingBox(drone, delta, drone.getBoundingBox(), level, List.of());
 
+        allowed = drone.clipSling(allowed);
         drone.setPos(from.x + allowed.x, from.y + allowed.y, from.z + allowed.z);
         drone.setYRot(payload.yRot());
         drone.setXRot(payload.xRot());
@@ -420,15 +424,16 @@ public final class ModNetwork {
      * to a player who has long since moved on to something else.
      */
     private static void releasePlayerLink(ServerLevel level, ServerPlayer player) {
-        for (ReconDroneEntity drone : level.getEntitiesOfClass(ReconDroneEntity.class,
-                player.getBoundingBox().inflate(ReconDroneEntity.maxLinkRange() * 2.0D),
-                candidate -> candidate.isPilotedBy(player))) {
-            drone.setPilotId(-1);
+        for (var drone : ReconDroneEntity.fleet(player)) {
+            if (drone.level() == level && drone.isPilotedBy(player)) {
+                drone.setPilotId(-1);
+                drone.setRoll(0);
+            }
         }
     }
 
     private static void throwOne(ServerLevel level, ServerPlayer player) {
-        if (ReconDroneEntity.hasDeployed(player)) {
+        if (ReconDroneEntity.atDeploymentLimit(player)) {
             player.sendOverlayMessage(Component.translatable("message.descrycraft.limit"));
             return;
         }

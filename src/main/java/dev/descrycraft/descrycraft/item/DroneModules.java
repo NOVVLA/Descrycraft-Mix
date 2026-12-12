@@ -46,8 +46,10 @@ public final class DroneModules {
     public static final int GIMBAL = 512;
     public static final int HIGH_EXPLOSIVE = 1024;
     public static final int SMOKE = 2048;
+    public static final int SURVEY = 4096;
+    public static final int SLING = 8192;
     public static final int PAYLOADS = HIGH_EXPLOSIVE | SMOKE;
-    public static final int RECON_ONLY = GIMBAL | RECON_BOOST | ALERT_RADAR | CONTAINER_MARKER;
+    public static final int RECON_ONLY = SURVEY | GIMBAL | RECON_BOOST | ALERT_RADAR | CONTAINER_MARKER;
 
     public static boolean supports(boolean attack, int flag) {
         return Integer.bitCount(flag) == 1 && has(ALL, flag) && !has(flag, attack ? RECON_ONLY : PAYLOADS);
@@ -66,7 +68,7 @@ public final class DroneModules {
      * client, and the drone's tooltip walks the fitted bits. Both used to spell the flags out by
      * hand, which silently drops a new module the moment one is added - so they read this instead.
      */
-    public static final int ALL = PAYLOADS | GIMBAL | SIGNAL_MK1 | SIGNAL_MK2 | SPEED
+    public static final int ALL = SURVEY | SLING | PAYLOADS | GIMBAL | SIGNAL_MK1 | SIGNAL_MK2 | SPEED
             | RECON_BOOST | ALERT_RADAR | CONTAINER_MARKER | FOLLOW;
 
     /**
@@ -77,7 +79,7 @@ public final class DroneModules {
      * lookup below. It matches the creative tab's order, so a drone's tooltip lists its modules in
      * the same sequence the player picked them up in.
      */
-    public static final int[] FLAGS = {HIGH_EXPLOSIVE, SMOKE, GIMBAL, RECON_BOOST, CONTAINER_MARKER, ALERT_RADAR,
+    public static final int[] FLAGS = {SURVEY, SLING, HIGH_EXPLOSIVE, SMOKE, GIMBAL, RECON_BOOST, CONTAINER_MARKER, ALERT_RADAR,
             SIGNAL_MK1, SIGNAL_MK2, SPEED, FOLLOW};
 
     private DroneModules() {
@@ -182,6 +184,8 @@ public final class DroneModules {
     /** {@return the item that installs the given single-bit flag, or an empty stack} */
     public static ItemStack moduleStack(int flag) {
         return switch (flag) {
+            case SURVEY -> new ItemStack(ModItems.SURVEY.get());
+            case SLING -> new ItemStack(ModItems.SLING.get());
             case HIGH_EXPLOSIVE -> new ItemStack(ModItems.HIGH_EXPLOSIVE.get());
             case SMOKE -> new ItemStack(ModItems.SMOKE.get());
             case GIMBAL -> new ItemStack(ModItems.GIMBAL_MODULE.get());

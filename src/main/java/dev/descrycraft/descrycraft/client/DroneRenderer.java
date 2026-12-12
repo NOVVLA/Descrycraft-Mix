@@ -5,6 +5,9 @@ import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.math.Axis;
 import dev.descrycraft.descrycraft.entity.ReconDroneEntity;
 import java.util.Map;
+import java.util.ArrayList;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -95,7 +98,20 @@ public class DroneRenderer extends EntityRenderer<ReconDroneEntity, DroneRenderS
         // the alarm sheet. Everything else stays on the cyan running lights.
         state.glowRed = entity.isAttackDrone() || entity.isCharging() || entity.isDetonated();
         state.lightCoords = getPackedLightCoords(entity, partialTick);
-        state.rig = DroneRig.of(entity, partialTick);
+        state.wreck = entity.isDestroyed();
+        state.rig = state.wreck ? Map.of() : DroneRig.of(entity, partialTick);
+        if (entity.getFirstPassenger() instanceof net.minecraft.world.entity.player.Player rider) {
+            state.leashStates = new ArrayList<>(2);
+            for (int side : new int[]{-1, 1}) {
+                var strap = new EntityRenderState.LeashState();
+                strap.offset = new Vec3(side * 0.26, 0.12, 0).yRot(-state.yaw * Mth.DEG_TO_RAD);
+                strap.start = entity.getPosition(partialTick).add(strap.offset);
+                strap.end = rider.getPosition(partialTick).add(
+                        new Vec3(side * 0.21, 1.05, 0).yRot(-rider.getYRot() * Mth.DEG_TO_RAD));
+                strap.slack = false;
+                state.leashStates.add(strap);
+            }
+        }
     }
 
     @Override
@@ -125,7 +141,7 @@ public class DroneRenderer extends EntityRenderer<ReconDroneEntity, DroneRenderS
         drawParts(poseStack, collector, meshes.body(), bodyType, state.lightCoords, overlay, state.rig);
         // The lens and tail lamp use the additive emissive type, which samples no lightmap, so the
         // light stays on at noon and at midnight alike and the hurt overlay does not reach it.
-        drawParts(poseStack, collector, meshes.glow(), glowType, LightCoordsUtil.FULL_BRIGHT, overlay, state.rig);
+        if (!state.wreck) drawParts(poseStack, collector, meshes.glow(), glowType, LightCoordsUtil.FULL_BRIGHT, overlay, state.rig);
 
         poseStack.popPose();
         super.submit(state, poseStack, collector, camera);

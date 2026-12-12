@@ -1,0 +1,137 @@
+package dev.descrycraft.descrycraft.client;
+
+import dev.descrycraft.descrycraft.entity.SurfaceSurvey;
+import dev.descrycraft.descrycraft.network.DroneActionPayload;
+import dev.descrycraft.descrycraft.network.FleetPayload;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+/** The remote receives only the owner's current dimension and recorded surface observations. */
+final class FleetScreen extends Screen {
+    private static final int INK = 0xFFE8F4F4, CYAN = 0xFF79E7DA, MUTED = 0xFF91A9B1;
+    private final List<FleetPayload.Entry> fleet;
+    private int selected, zoom = 5, cx, cz;
+
+    private FleetScreen(FleetPayload data) {
+        super(label("title"));
+        fleet = data.entries();
+        if (!fleet.isEmpty()) select(0);
+    }
+
+    static void open(FleetPayload data, IPayloadContext context) {
+        var mc = Minecraft.getInstance();
+        if (mc.player != null && !DroneController.isLinked()) mc.gui.setScreen(new FleetScreen(data));
+    }
+
+    private static Component label(String key, Object... args) {
+        return Component.translatable("fleet.descrycraft." + key, args);
+    }
+
+    private void select(int row) {
+        selected = row;
+        var entry = fleet.get(row);
+        var tiles = entry.survey().tiles();
+        var center = tiles.isEmpty() ? entry.pos() : tiles.getLast().pos();
+        cx = center.getX();
+        cz = center.getZ();
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    private int left() { return width / 2 - 154; }
+    private int top() { return height / 2 - 102; }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partial) {
+        super.extractRenderState(g, mx, my, partial);
+        int x = left(), y = top();
+        g.fill(x, y, x + 308, y + 204, 0xFB0B161E);
+        g.outline(x, y, 308, 204, 0xFF385A64);
+        g.text(font, title, x + 9, y + 8, CYAN, false);
+        if (fleet.isEmpty()) {
+            g.centeredText(font, label("empty"), x + 154, y + 97, MUTED);
+            return;
+        }
+        for (int i = 0; i < fleet.size(); i++) {
+            var row = fleet.get(i);
+            int ry = y + 23 + i * 19;
+            g.fill(x + 6, ry, x + 122, ry + 17, i == selected ? 0xFF23515A : 0xFF142732);
+            int color = row.health() == 0 ? 0xFFFF986B : i == selected ? CYAN : INK;
+            String kind = row.health() == 0 ? "wreck" : row.attack() ? "attack" : "recon";
+            g.text(font, label(kind, row.id()), x + 11, ry + 5, color, false);
+        }
+        var d = fleet.get(selected);
+        var p = d.pos();
+        g.text(font, label("status", d.health(), d.battery()), x + 131, y + 8, INK, false);
+        g.text(font, p.getX() + " / " + p.getY() + " / " + p.getZ(), x + 9, y + 181, MUTED, false);
+        int ox = x + 213, oz = y + 90;
+        g.fill(ox - 84, oz - 68, ox + 84, oz + 68, 0xFF061117);
+        for (int i = -4; i <= 4; i++) {
+            g.fill(ox + i * 16, oz - 68, ox + i * 16 + 1, oz + 68, 0xFF12292F);
+            g.fill(ox - 84, oz + i * 16, ox + 84, oz + i * 16 + 1, 0xFF12292F);
+        }
+        if (d.attack() || d.survey().tiles().isEmpty()) {
+            g.centeredText(font, label(d.attack() ? "unsupported" : "waiting"), ox, oz, MUTED);
+        } else {
+            g.text(font, "N", ox - 3, oz - 66, CYAN, false);
+            for (var tile : d.survey().tiles()) {
+                int tx = ox + (tile.pos().getX() - cx) * zoom, tz = oz + (tile.pos().getZ() - cz) * zoom;
+                if (tx < ox - 84 || tx + zoom > ox + 84 || tz < oz - 55 || tz + zoom > oz + 68) continue;
+                g.fill(tx, tz, tx + zoom, tz + zoom, 0xFF000000 | tile.rgb());
+                if (mx >= tx && mx < tx + zoom && my >= tz && my < tz + zoom) {
+                    g.outline(tx, tz, zoom, zoom, INK);
+                    var block = BuiltInRegistries.BLOCK.getValue(tile.block());
+                    String height = tile.pos().getY() == SurfaceSurvey.UNKNOWN ? "" : " Y " + tile.pos().getY();
+                    String name = block == null ? tile.block().toString() : block.getName().getString();
+                    g.setComponentTooltipForNextFrame(font, List.of(Component.literal(name + "  X " + tile.pos().getX()
+                            + " Z " + tile.pos().getZ() + height)), mx, my);
+                }
+            }
+        }
+        g.centeredText(font, label("pan"), ox, y + 162, MUTED);
+        button(g, x + 129, y + 177, d.reachable() ? "link" : "offline", d.reachable());
+        button(g, x + 216, y + 177, "recall", d.health() > 0);
+    }
+
+    private void button(GuiGraphicsExtractor g, int x, int y, String key, boolean enabled) {
+        g.fill(x, y, x + 81, y + 20, enabled ? 0xFF20505A : 0xFF1C2930);
+        g.centeredText(font, label(key), x + 40, y + 6, enabled ? CYAN : MUTED);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() != 0 || fleet.isEmpty()) return false;
+        double x = event.x() - left(), y = event.y() - top();
+        if (x >= 6 && x < 122 && y >= 23 && y < 23 + fleet.size() * 19) {
+            select((int) (y - 23) / 19);
+        } else if (x >= 129 && x < 297 && y >= 22 && y < 158) {
+            cx += (int) Math.floor((x - 213) / zoom);
+            cz += (int) Math.floor((y - 90) / zoom);
+        } else if (y >= 177 && y < 197) {
+            var d = fleet.get(selected);
+            int action;
+            if (x >= 129 && x < 210 && d.reachable()) action = DroneActionPayload.ACTION_ENTER;
+            else if (x >= 216 && x < 297 && d.health() > 0) action = DroneActionPayload.ACTION_RECALL;
+            else return false;
+            ClientPacketDistributor.sendToServer(new DroneActionPayload(action, d.id()));
+            onClose();
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        zoom = Math.clamp(zoom + (int) Math.signum(vertical), 1, 12);
+        return true;
+    }
+}

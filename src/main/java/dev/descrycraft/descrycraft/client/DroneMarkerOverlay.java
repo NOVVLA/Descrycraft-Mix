@@ -20,6 +20,9 @@ import org.joml.Matrix3x2fStack;
 import org.joml.Vector3fc;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.List;
 
 /**
@@ -125,16 +128,41 @@ public final class DroneMarkerOverlay {
 
     // ------------------------------------------------------------------ 数据入口
 
+    private static final Map<Integer, DroneScanPayload> scans = new HashMap<>();
+
     public static void accept(DroneScanPayload payload) {
-        chests = payload.chests();
-        threatPercent = payload.threatPercent();
-        threatPos = payload.hasThreat() ? payload.threat() : null;
-        threatIsPlayer = payload.threatIsPlayer();
-        targets = payload.players();
+        if (payload.chests().isEmpty() && payload.players().isEmpty() && !payload.hasThreat()) {
+            scans.remove(payload.droneId());
+        } else {
+            scans.put(payload.droneId(), payload);
+        }
+        refresh();
+    }
+
+    // Merge passive observations once per update. In a cockpit only use that drone's feed.
+    static void refresh() {
+        var containers = new LinkedHashSet<BlockPos>();
+        var players = new LinkedHashSet<Integer>();
+        threatPercent = DroneScanPayload.NO_THREAT;
+        threatPos = null;
+        threatIsPlayer = false;
+        for (var scan : scans.values()) {
+            if (DroneController.isLinked() && scan.droneId() != DroneController.getLinkedId()) continue;
+            containers.addAll(scan.chests());
+            players.addAll(scan.players());
+            if (scan.threatPercent() > threatPercent) {
+                threatPercent = scan.threatPercent();
+                threatPos = scan.threat();
+                threatIsPlayer = scan.threatIsPlayer();
+            }
+        }
+        chests = List.copyOf(containers);
+        targets = List.copyOf(players);
     }
 
     /** 链路断开、无人机消失时调用，把屏幕清干净。 */
     public static void clear() {
+        scans.clear();
         chests = List.of();
         threatPercent = DroneScanPayload.NO_THREAT;
         threatPos = null;

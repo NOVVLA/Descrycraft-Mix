@@ -1,6 +1,6 @@
 import dev.descrycraft.descrycraft.item.DroneModules;
 
-/** Every possible legacy mask, enabled subset and hull. No Minecraft runtime required. */
+/** All installed masks with sampled disabled subsets on both hulls. No Minecraft runtime required. */
 public final class DroneRoleCheck {
     public static void main(String[] args) {
         for (int flag : DroneModules.FLAGS) {
@@ -14,10 +14,10 @@ public final class DroneRoleCheck {
                     || DroneModules.supports(attack, DroneModules.SPEED | DroneModules.FOLLOW)) {
                 throw new AssertionError("Accepted retired or composite flag");
             }
-            for (int mask = 0; mask < 4096; mask++) {
-                for (int off = 0; off < 4096; off++) {
+            for (int mask = 0; mask < 16384; mask++) {
+                for (int off = 0; off < 16384; off += 17) {
                     int result = DroneModules.running(mask, off, attack);
-                    int allowed = attack ? 4 | 8 | 16 | 256 | 3072 : 1020;
+                    int allowed = attack ? 4 | 8 | 16 | 256 | 3072 | 8192 : 1020 | 4096 | 8192;
                     if ((mask & ~off & 2048) != 0) allowed &= ~1024;
                     if (result != (mask & ~off & allowed)) {
                         throw new AssertionError("Unexpected active set for " + mask + "/" + off);

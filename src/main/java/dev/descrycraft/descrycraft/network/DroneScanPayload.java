@@ -33,7 +33,7 @@ import java.util.List;
  * @param threatIsPlayer 最近的威胁是不是玩家。true 画红，false（怪物）画橙
  * @param players       本轮被本机标记到的玩家实体 id，见 {@link #players()}
  */
-public record DroneScanPayload(List<BlockPos> chests, int threatPercent, BlockPos threat,
+public record DroneScanPayload(int droneId, List<BlockPos> chests, int threatPercent, BlockPos threat,
                                boolean threatIsPlayer, List<Integer> players)
         implements CustomPacketPayload {
 
@@ -52,6 +52,7 @@ public record DroneScanPayload(List<BlockPos> chests, int threatPercent, BlockPo
      * 腾出一格，顺便比三个散着的 int 更好读 —— 它们本来就是一个整体。
      */
     public static final StreamCodec<ByteBuf, DroneScanPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, DroneScanPayload::droneId,
             ByteBufCodecs.collection(ArrayList::new, BlockPos.STREAM_CODEC), DroneScanPayload::chests,
             ByteBufCodecs.VAR_INT, DroneScanPayload::threatPercent,
             BlockPos.STREAM_CODEC, DroneScanPayload::threat,
@@ -66,8 +67,8 @@ public record DroneScanPayload(List<BlockPos> chests, int threatPercent, BlockPo
      * 抹掉。靠"过一会儿自然过期"是不行的 —— 那时候无人机已经不存在了，没有任何东西会再
      * 发一条来纠正它。
      */
-    public static DroneScanPayload empty() {
-        return new DroneScanPayload(List.of(), NO_THREAT, BlockPos.ZERO, false, List.of());
+    public static DroneScanPayload empty(int droneId) {
+        return new DroneScanPayload(droneId, List.of(), NO_THREAT, BlockPos.ZERO, false, List.of());
     }
 
     public boolean hasThreat() {

@@ -64,28 +64,17 @@ public final class DroneDimensionGuard {
     private static void recallOnDimensionChange(ServerPlayer player,
                                                 ResourceKey<Level> from,
                                                 ResourceKey<Level> to) {
-        ReconDroneEntity drone = ReconDroneEntity.findDeployed(player);
-        if (drone == null) {
-            return;
+        for (var drone : ReconDroneEntity.fleet(player)) {
+            if (drone.level().dimension().equals(from) && !drone.isDestroyed() && !drone.isDetonated()
+                    && !drone.isCharging()) {
+                drone.recallTo(player);
+                player.sendOverlayMessage(Component.translatable("message.descrycraft.recalled_dimension"));
+            }
         }
-        // 机体还停在旧维度——这正是要收它的那一架。若它已经在玩家脚下（比如同一维度的
-        // 传送不该走到这里），findDeployed 也找得到，一并收回，行为是幂等的。
-        drone.recallTo(player);
-        player.sendOverlayMessage(Component.translatable("message.descrycraft.recalled_dimension"));
     }
 
-    /**
-     * {@return 被记录的无人机当前有没有停在别的维度}
-     *
-     * <p>给 {@code /descrycraft} 那类诊断命令用，让"玩家到底换没换过去、机体是不是真的留在
-     * 了旧维度"这件事可以被直接读出来，而不是只能靠回收来猜。
-     */
     public static boolean droneStranded(ServerPlayer player) {
-        ReconDroneEntity drone = ReconDroneEntity.findDeployed(player);
-        if (drone == null) {
-            return false;
-        }
-        return !drone.level().dimension().equals(player.level().dimension());
+        return ReconDroneEntity.fleet(player).stream().anyMatch(d -> !d.level().dimension().equals(player.level().dimension()));
     }
 
     /** {@return 上一次见到的维度键，null 表示还没记录过（本会话第一次 tick）} */

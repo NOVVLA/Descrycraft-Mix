@@ -14,6 +14,7 @@ public class DroneRenderState extends EntityRenderState {
     public float pitch;
     public float bank;
     public float roll;
+    public boolean wreck;
     public boolean hurt;
     public boolean glowRed;
     public Map<String, Matrix4f> rig = Map.of();

@@ -211,7 +211,7 @@ public final class DroneHud {
         }
         if (showHints) {
             drawHints(graphics, minecraft.font, width, height,
-                    drone.isAttackDrone() && drone.hasBattery() ? chargeKeys(minecraft) : null,
+                    drone.isAttackDrone() && !drone.isVehicle() && drone.hasBattery() ? chargeKeys(minecraft) : null,
                     drone.hasModule(DroneModules.GIMBAL));
         }
         if (breakup >= 1.0D) {
@@ -602,7 +602,7 @@ public final class DroneHud {
         int charge = drone.batteryCharge();
         int seconds = charge * ReconDroneEntity.BATTERY_DRAIN_TICKS / 20;
         int bars = (int) Math.round(5 * Math.max(0, 1 - DroneSignal.amount(drone, range)));
-        String mode = translate(!drone.isAttackDrone() ? "hud.descrycraft.recon"
+        String mode = translate(drone.isVehicle() ? "item.descrycraft.sling" : !drone.isAttackDrone() ? "hud.descrycraft.recon"
                 : drone.hasModule(DroneModules.SMOKE) ? "hud.descrycraft.smoke"
                 : drone.hasModule(DroneModules.HIGH_EXPLOSIVE) ? "hud.descrycraft.he" : "hud.descrycraft.air");
         String battery = drone.hasBattery() ? charge + "%" : translate("hud.descrycraft.battery_none");

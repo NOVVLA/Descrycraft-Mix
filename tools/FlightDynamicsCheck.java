@@ -26,6 +26,16 @@ public final class FlightDynamicsCheck {
     }
 
     public static void main(String[] args) {
+        check(FlightDynamics.flip(16) == 0 && FlightDynamics.flip(8) == 180 && FlightDynamics.flip(0) == 0,
+                "Full roll should recover upright");
+        check(FlightDynamics.bump(0.05, CRUISE) == 0, "Scrape should stay level");
+        check(FlightDynamics.bump(0.15, CRUISE) < FlightDynamics.bump(CRUISE, CRUISE), "Impact severity");
+        check(FlightDynamics.loadedStep(0.02, true) < FlightDynamics.loadedStep(0.02, false) / 2, "Sling inertia");
+        double loadedSpeed = 0;
+        for (int tick = 0; tick < 150; ++tick) {
+            loadedSpeed = Math.min(CRUISE, loadedSpeed + FlightDynamics.loadedStep(step(loadedSpeed, 1, 0, false), true));
+        }
+        check(loadedSpeed == CRUISE, "Sling must reach the same cruise speed");
         double top = CRUISE * 1.65;
         double start = FlightDynamics.rushStep(0, top, 1, 0, false);
         double surge = FlightDynamics.rushStep(top * 0.7, top, 1, 0, false);

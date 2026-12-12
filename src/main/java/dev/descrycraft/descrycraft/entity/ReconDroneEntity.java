@@ -7,6 +7,9 @@ import dev.descrycraft.descrycraft.item.ReconDroneItem;
 import dev.descrycraft.descrycraft.network.DroneAlertPayload;
 import dev.descrycraft.descrycraft.network.DroneScanPayload;
 import dev.descrycraft.descrycraft.registry.ModEntities;
+import dev.descrycraft.descrycraft.registry.ModDataComponents;
+import dev.descrycraft.descrycraft.network.ModNetwork;
+import net.minecraft.world.effect.MobEffectInstance;
 import dev.descrycraft.descrycraft.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -87,7 +90,7 @@ public class ReconDroneEntity extends Entity {
     // ------------------------------------------------------------------ tuning
 
     /** How many drones one player may have out in the world at the same time. */
-    public static int MAX_DEPLOYED = 1;
+    public static int MAX_DEPLOYED = 4;
 
     /** How far the pilot may wander away from the drone before the link drops. */
     public static double LINK_RANGE = 64.0D;
@@ -579,6 +582,13 @@ public class ReconDroneEntity extends Entity {
     private static final EntityDataAccessor<Integer> DATA_RECALL_TICKS =
             SynchedEntityData.defineId(ReconDroneEntity.class, EntityDataSerializers.INT);
 
+    public final SurfaceSurvey survey = new SurfaceSurvey();
+
+    public void loadSurvey(ItemStack stack) {
+        var log = stack.get(ModDataComponents.SURVEY_LOG.get());
+        if (log != null && !isAttackDrone()) survey.restore(log);
+    }
+
     private boolean thrown;
     private int throwTicks;
     private int scanTimer;
@@ -837,6 +847,7 @@ public class ReconDroneEntity extends Entity {
         this.setModules(saved);
         this.setModulesOff(input.getIntOr("ModulesOff", 0));
         // The pack, with however much charge was left in it.
+        input.read("Survey", SurfaceSurvey.Log.CODEC).ifPresent(survey::restore);
         input.read("Battery", ItemStack.CODEC).ifPresent(this::setBattery);
         // A drone never stays linked across a reload.
         this.setPilotId(-1);
@@ -846,6 +857,7 @@ public class ReconDroneEntity extends Entity {
     protected void addAdditionalSaveData(ValueOutput output) {
         output.storeNullable("Owner", UUIDUtil.CODEC, this.getOwnerUUID());
         output.putBoolean("Thrown", this.thrown);
+        if (!isAttackDrone()) output.store("Survey", SurfaceSurvey.Log.CODEC, survey.snapshot());
         output.putFloat("Health", this.getHealth());
         output.putBoolean("LegacyAttackHull", this.entityData.get(DATA_LEGACY_HULL));
         output.putInt("Modules", this.getModules());
@@ -1110,6 +1122,10 @@ public class ReconDroneEntity extends Entity {
         ItemStack stack = DroneModules.droneStack(this.getModules(), isAttackDrone());
         DroneModules.setOff(stack, this.getModulesOff());
         ReconDroneItem.setBattery(stack, this.getBattery());
+        if (!isAttackDrone()) {
+            var log = survey.snapshot();
+            if (!log.tiles().isEmpty()) stack.set(ModDataComponents.SURVEY_LOG.get(), log);
+        }
         return stack;
     }
 
@@ -1138,6 +1154,7 @@ public class ReconDroneEntity extends Entity {
         // 再排一次回收只会和损毁抢同一次收尾。电量耗尽的前提只是"别在半途把机体拽走"，
         // 那件事由 beginRecall 拒绝冲刺中的机体来保证，不需要挂起。
         if (drained.isEmpty() && !this.isCharging()) {
+            ejectPassengers();
             this.beginRecall();
         }
     }
@@ -1169,7 +1186,7 @@ public class ReconDroneEntity extends Entity {
      * @return whether a recall was started
      */
     public boolean beginRecall() {
-        if (this.isRecalling() || this.isCharging() || this.isRemoved()) {
+        if (isDestroyed() || isDetonated() || isVehicle() || this.isRecalling() || this.isCharging() || this.isRemoved()) {
             return false;
         }
         this.entityData.set(DATA_RECALL_TICKS, 1);
@@ -1346,7 +1363,7 @@ public class ReconDroneEntity extends Entity {
      * @return 切换后的状态；调用者不是放飞者时返回当前状态、不做改动
      */
     public boolean toggleFollow(Player player) {
-        if (!this.isOwnedBy(player) || this.isDetonated()) {
+        if (isVehicle() || isDestroyed() || !this.isOwnedBy(player) || this.isDetonated()) {
             return this.isFollowing();
         }
         this.setFollowing(!this.isFollowing());
@@ -1392,7 +1409,7 @@ public class ReconDroneEntity extends Entity {
      */
     @Override
     public boolean hurtClient(DamageSource source) {
-        if (this.isRemoved() || this.detonating || this.isDetonated()) {
+        if (isDestroyed() || this.isRemoved() || this.detonating || this.isDetonated()) {
             return false;
         }
         // Acknowledge the hit locally so the attacker's swing still lands with a thud, but let
@@ -1402,7 +1419,7 @@ public class ReconDroneEntity extends Entity {
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
-        if (this.isRemoved() || this.detonating || this.isDetonated()) {
+        if (isDestroyed() || this.isRemoved() || this.detonating || this.isDetonated()) {
             return false;
         }
         if (amount <= 0.0F || this.isInvulnerableToBase(source)) {
@@ -1429,36 +1446,33 @@ public class ReconDroneEntity extends Entity {
         return true;
     }
 
-    /** Goes down in a puff of smoke and sparks, leaving the airframe for its owner to recover. */
+    // A wreck is the same saved entity. It keeps its battery, boards and survey until collected.
     private void destroyDrone() {
-        this.goDown(Component.translatable("message.descrycraft.destroyed"), true);
+        this.thrown = false;
+        setFollowing(false);
+        entityData.set(DATA_CHARGING, false);
+        entityData.set(DATA_RECALL_TICKS, 0);
+        ejectPassengers();
+        prepareForRemoval(Component.translatable("message.descrycraft.destroyed"));
     }
 
-    /**
-     * The end of an attack run.
-     *
-     * <p>Nothing is recovered, and that is the whole point: a charge is a one way trip, so every
-     * part of the airframe goes with it - chassis, rotors, boards and all. Being shot down is the
-     * cheap ending; spending the warhead is not.
-     */
     private void wreckDrone() {
-        this.goDown(Component.translatable("message.descrycraft.charge_destroyed"), false);
+        prepareForRemoval(Component.translatable("message.descrycraft.charge_destroyed"));
+        discard();
     }
 
-    /**
-     * Everything both endings share: unlink, drop the marks, raise the smoke, tell the owner, and
-     * optionally leave the airframe behind.
-     *
-     * @param recoverable whether the drone should drop itself as an item for its owner to pick up
-     */
-    private void goDown(Component message, boolean recoverable) {
-        this.prepareForRemoval(message);
-        if (recoverable && this.getOwnerUUID() != null && this.level() instanceof ServerLevel serverLevel) {
-            // toStack rather than a bare airframe: "the whole thing goes with it" has to include
-            // the pack, or a shot-down drone would quietly eat a hundred units of charge.
-            this.spawnAtLocation(serverLevel, this.toStack(), 0.25F);
+    private void settleWreck(ServerLevel level) {
+        double floor = level.getMinY() + 0.05;
+        if (getY() <= floor || onGround()) {
+            setDeltaMovement(Vec3.ZERO);
+            setRoll(137);
+            if (getY() <= floor || !level.noCollision(this, getBoundingBox().move(0, -0.05, 0))) return;
         }
-        this.discard();
+        double dy = Math.max(floor - getY(), Math.max(-0.8, getDeltaMovement().y - 0.05));
+        setDeltaMovement(0, dy, 0);
+        move(MoverType.SELF, getDeltaMovement());
+        setRoll(getRoll() + 16);
+        if (tickCount % 4 == 0) level.sendParticles(ParticleTypes.SMOKE, getX(), getY(), getZ(), 2, 0.1, 0.1, 0.1, 0);
     }
 
     /** Everything both endings share: unlink, drop the marks, raise the smoke, tell the owner. */
@@ -1638,6 +1652,13 @@ public class ReconDroneEntity extends Entity {
             return;
         }
 
+        if (isDestroyed()) {
+            settleWreck(serverLevel);
+            return;
+        }
+        if (isVehicle() && (!hasModule(DroneModules.SLING) || !(getFirstPassenger() instanceof Player rider)
+                || !isOwnedBy(rider))) ejectPassengers();
+        if (getPilotId() >= 0 && getPilot() == null) disconnectPilot();
         if (this.hurtCooldown > 0) {
             this.hurtCooldown--;
         }
@@ -1707,6 +1728,9 @@ public class ReconDroneEntity extends Entity {
             }
             this.entityData.set(DATA_MARKS, 0);
             return;
+        }
+        if (tickCount % 5 == 0 && (pilot != null || thrown || isFollowing() || tickCount % 40 == 0)) {
+            survey.sample(serverLevel, this);
         }
         if (++this.scanTimer >= SCAN_INTERVAL) {
             this.scanTimer = 0;
@@ -2096,7 +2120,7 @@ public class ReconDroneEntity extends Entity {
         if (this.isRecalling()) {
             return false;
         }
-        if (!this.isAttackDrone() || !this.hasBattery() || !this.isPilotedBy(pilot)) {
+        if (isVehicle() || isDestroyed() || !this.isAttackDrone() || !this.hasBattery() || !this.isPilotedBy(pilot)) {
             return false;
         }
 
@@ -2275,7 +2299,7 @@ public class ReconDroneEntity extends Entity {
         if (this.isCharging() || this.isDetonated() || this.detonating) {
             return false;
         }
-        if (!this.isAttackDrone() || !this.hasBattery() || !this.isPilotedBy(pilot)) {
+        if (isVehicle() || isDestroyed() || !this.isAttackDrone() || !this.hasBattery() || !this.isPilotedBy(pilot)) {
             return false;
         }
         this.detonate((ServerLevel) this.level(), this.position());
@@ -2834,13 +2858,13 @@ public class ReconDroneEntity extends Entity {
         if (owner == null) {
             return;
         }
-        DroneScanPayload payload = new DroneScanPayload(
+        DroneScanPayload payload = new DroneScanPayload(getId(),
                 List.copyOf(this.chestSnapshot),
                 this.threatPercent,
                 this.threatPos == null ? BlockPos.ZERO : this.threatPos,
                 this.threatIsPlayer,
                 List.copyOf(this.markedPlayers));
-        if (payload.equals(this.lastPublished)) {
+        if (payload.equals(this.lastPublished) && tickCount % 100 != 0) {
             return;
         }
         this.lastPublished = payload;
@@ -2865,7 +2889,7 @@ public class ReconDroneEntity extends Entity {
         }
         ServerPlayer owner = this.getOwnerPlayer(level);
         if (owner != null) {
-            PacketDistributor.sendToPlayer(owner, DroneScanPayload.empty());
+            PacketDistributor.sendToPlayer(owner, DroneScanPayload.empty(getId()));
         }
     }
 
@@ -2884,15 +2908,92 @@ public class ReconDroneEntity extends Entity {
      * 刷怪蛋、方块、食物全都用不出来。修法是把机主同步过去（{@link #DATA_OWNER}），
      * 让客户端能算出和服务器一样的答案。
      */
+    private static final double SLING_DROP = 2.05;
+
+    @Override
+    public boolean isFlyingVehicle() {
+        return true;
+    }
+
+    @Override
+    public Vec3 getPassengerRidingPosition(Entity passenger) {
+        return position().add(0, -SLING_DROP, 0).add(passenger.getVehicleAttachmentPoint(this));
+    }
+
+    @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        return passenger instanceof Player player && isOwnedBy(player) && hasModule(DroneModules.SLING)
+                && !isVehicle() && !isCharging() && !isDestroyed() && !isDetonated() && !isRecalling();
+    }
+
+    @Override
+    protected void removePassenger(Entity passenger) {
+        super.removePassenger(passenger);
+        if (!level().isClientSide() && passenger instanceof Player player) {
+            player.fallDistance = 0;
+            player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 100));
+            if (isPilotedBy(player)) disconnectPilot();
+        }
+    }
+
+    @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        return passenger.position();
+    }
+
+    /** Sweep the suspended player's full standing volume, including the gap to the airframe. */
+    public Vec3 clipSling(Vec3 motion) {
+        if (!(getFirstPassenger() instanceof Player rider)) return motion;
+        AABB body = new AABB(getX() - 0.31, getY() - SLING_DROP, getZ() - 0.31,
+                getX() + 0.31, getY(), getZ() + 0.31);
+        return Entity.collideBoundingBox(rider, motion, body, level(), List.of());
+    }
+
+    private void attach(ServerPlayer player) {
+        if (!canAddPassenger(player) || player.isPassenger() || player.isSpectator() || isPiloted()) return;
+        double lift = Math.max(0, player.getY() + SLING_DROP - getY());
+        Vec3 feet = position().add(0, lift - SLING_DROP, 0);
+        Vec3 travel = feet.subtract(player.position());
+        AABB clearance = new AABB(feet.x - 0.31, feet.y, feet.z - 0.31, feet.x + 0.31,
+                feet.y + SLING_DROP, feet.z + 0.31);
+        if (getY() + lift >= level().getMaxY() || !level().noCollision(player, clearance)
+                || !level().noCollision(this, getBoundingBox().expandTowards(0, lift, 0))
+                || Entity.collideBoundingBox(player, travel, player.getBoundingBox(), level(), List.of())
+                        .distanceToSqr(travel) > 1.0E-6) {
+            player.sendOverlayMessage(Component.translatable("fleet.descrycraft.blocked"));
+            return;
+        }
+        Vec3 initial = position();
+        setPos(initial.add(0, lift, 0));
+        if (!player.startRiding(this)) {
+            setPos(initial);
+            return;
+        }
+        for (var other : fleet(player)) if (other != this && other.isPilotedBy(player)) other.disconnectPilot();
+        thrown = false;
+        setFollowing(false);
+        setDeltaMovement(Vec3.ZERO);
+        setPilotId(player.getId());
+        ModNetwork.sendLinkState(player, getId(), true);
+    }
+
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
-        // 非机主一律放行；机主不潜行也放行——回收要潜行，这是设计。
-        if (!this.isOwnedBy(player) || !player.isShiftKeyDown()) {
+        if (!isOwnedBy(player) || player.isSpectator() || isRemoved() || isDetonated() || isCharging()) {
             return InteractionResult.PASS;
         }
-        if (this.level().isClientSide()) {
+        if (isDestroyed()) {
+            if (!player.isShiftKeyDown()) return InteractionResult.PASS;
+            if (player instanceof ServerPlayer) pickUp(player);
             return InteractionResult.SUCCESS;
         }
+        if (isVehicle() || isRecalling()) return InteractionResult.FAIL;
+        if (!player.isShiftKeyDown()) {
+            if (!hasModule(DroneModules.SLING)) return InteractionResult.PASS;
+            if (player instanceof ServerPlayer serverPlayer) attach(serverPlayer);
+            return InteractionResult.SUCCESS;
+        }
+        if (this.level().isClientSide()) return InteractionResult.SUCCESS;
         // 手里拿着电池就是装/拆，否则才是把整架收进背包。两件事都消耗这次交互，
         // 所以客户端那个 SUCCESS 对两种情况都成立 —— 见上面关于返回值的注释。
         //
@@ -2974,7 +3075,7 @@ public class ReconDroneEntity extends Entity {
 
     /** Folds this drone back into the owner's inventory from any distance. */
     public void recallTo(Player player) {
-        this.pickUp(player);
+        if (!isRemoved() && !isDestroyed() && !isDetonated() && !isCharging()) this.pickUp(player);
     }
 
     private void clearMarks() {
@@ -3016,6 +3117,7 @@ public class ReconDroneEntity extends Entity {
         Vec3 spawn = player.getEyePosition().add(look.scale(0.9D)).subtract(0.0D, 0.2D, 0.0D);
         drone.snapTo(spawn.x, spawn.y, spawn.z, player.getYRot(), player.getXRot());
         drone.setOwner(player);
+        drone.loadSurvey(stack);
         drone.setModules(DroneModules.of(stack));
         drone.setModulesOff(DroneModules.offOf(stack));
         drone.setBattery(ReconDroneItem.batteryOf(stack));
@@ -3027,46 +3129,47 @@ public class ReconDroneEntity extends Entity {
         }
     }
 
-    /** Picks the drone a link request should attach to: the preferred one, else the nearest idle one. */
-    @Nullable
-    public static ReconDroneEntity findLinkable(ServerLevel level, Player player, int preferredId) {
-        if (preferredId >= 0 && level.getEntity(preferredId) instanceof ReconDroneEntity drone
-                && drone.isOwnedBy(player)) {
-            return drone;
-        }
-        // maxLinkRange, not LINK_RANGE: this runs before we know what the drone is carrying, and a
-        // boosted airframe parked past the base leash would simply never be found.
-        AABB area = player.getBoundingBox().inflate(maxLinkRange());
-        return level.getEntitiesOfClass(ReconDroneEntity.class, area,
-                        drone -> drone.isOwnedBy(player) && !drone.isPiloted())
-                .stream()
-                .min(Comparator.comparingDouble(drone -> drone.distanceToSqr(player)))
-                .orElse(null);
+    public boolean linkable(Player player) {
+        return isOwnedBy(player) && level() == player.level() && !isRemoved() && !isDestroyed()
+                && !isDetonated() && !isCharging() && !isRecalling() && !player.isSpectator()
+                && (!player.isPassenger() || player.getVehicle() == this)
+                && (!isVehicle() || getFirstPassenger() == player)
+                && distanceToSqr(player) <= linkRange() * linkRange();
     }
 
-    /**
-     * The single drone this player currently has deployed, searched across every dimension.
-     * Returns null on the client (no server to ask) and when the player has none out.
-     */
     @Nullable
-    public static ReconDroneEntity findDeployed(Player player) {
-        MinecraftServer server = player.level().getServer();
-        if (server == null) {
-            return null;
+    public static ReconDroneEntity findLinkable(ServerLevel level, Player player, int preferredId) {
+        if (preferredId >= 0) {
+            return level.getEntity(preferredId) instanceof ReconDroneEntity drone && drone.linkable(player)
+                    ? drone : null;
         }
-        for (ServerLevel level : server.getAllLevels()) {
+        return level.getEntitiesOfClass(ReconDroneEntity.class, player.getBoundingBox().inflate(maxLinkRange()),
+                        drone -> drone.linkable(player) && !drone.isPiloted()).stream()
+                .min(Comparator.comparingDouble(drone -> drone.distanceToSqr(player))).orElse(null);
+    }
+
+    public static List<ReconDroneEntity> fleet(Player player) {
+        List<ReconDroneEntity> result = new ArrayList<>();
+        MinecraftServer server = player.level().getServer();
+        if (server != null) for (ServerLevel level : server.getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
-                if (entity instanceof ReconDroneEntity drone && drone.isOwnedBy(player)) {
-                    return drone;
+                if (entity instanceof ReconDroneEntity drone && !drone.isRemoved() && drone.isOwnedBy(player)) {
+                    result.add(drone);
                 }
             }
         }
-        return null;
+        return result;
     }
 
-    /** A player may only ever have {@value #MAX_DEPLOYED} drone out in the world at a time. */
-    public static boolean hasDeployed(Player player) {
-        return findDeployed(player) != null;
+    @Nullable
+    public static ReconDroneEntity findDeployed(Player player) {
+        return fleet(player).stream().filter(d -> d.level() == player.level() && !d.isDestroyed() && !d.isDetonated())
+                .min(Comparator.comparingDouble(d -> d.isPilotedBy(player) ? -1 : d.distanceToSqr(player)))
+                .orElse(null);
+    }
+
+    public static boolean atDeploymentLimit(Player player) {
+        return fleet(player).stream().filter(d -> !d.isDestroyed()).count() >= MAX_DEPLOYED;
     }
 
     /** Used by the server to keep the drone out of the void. */

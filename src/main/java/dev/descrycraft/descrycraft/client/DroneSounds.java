@@ -52,7 +52,7 @@ public final class DroneSounds {
         MOTORS.values().removeIf(DroneMotorSound::isStopped);
 
         for (Entity entity : minecraft.level.entitiesForRendering()) {
-            if (!(entity instanceof ReconDroneEntity drone)) {
+            if (!(entity instanceof ReconDroneEntity drone) || drone.isDestroyed()) {
                 continue;
             }
             boolean cockpit = drone.getId() == DroneControlState.pilotedDroneId;

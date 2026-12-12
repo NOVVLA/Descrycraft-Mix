@@ -46,6 +46,10 @@ public final class DroneController {
     private static double linkLoss;
     private static double impact;
     private static double previousImpact;
+    private static double tumble, lastTumble, tumbleSpeed;
+    private static int contactDelay;
+    private static int flipTicks;
+    private static double flipSign;
     private static final DroneOptics OPTICS = new DroneOptics();
 
     static DroneOptics optics() {
@@ -60,6 +64,8 @@ public final class DroneController {
         OPTICS.reset();
         drift = Vec3.ZERO;
         previousImpact = impact = linkLoss = 0.0D;
+        tumble = lastTumble = tumbleSpeed = 0;
+        contactDelay = flipTicks = 0;
     }
 
     static float cameraPitch(double partialTick) {
@@ -341,10 +347,8 @@ public final class DroneController {
             return;
         }
         DroneHud.clearDropout();
-        if (drone.isAttackDrone()) {
-            DroneMarkerOverlay.clear();
-        }
         DroneControlState.pilotedDroneId = droneId;
+        DroneMarkerOverlay.refresh();
         lockedYaw = minecraft.player.getYRot();
         lockedPitch = minecraft.player.getXRot();
         useKeyWasDown = false;
@@ -372,6 +376,7 @@ public final class DroneController {
             DroneHud.beginDropout(linkLoss * interference);
         }
         DroneControlState.reset();
+        DroneMarkerOverlay.refresh();
         useKeyWasDown = false;
         sprintWasDown = false;
         lastChargeRequest = -1000;
@@ -438,7 +443,7 @@ public final class DroneController {
                 : DroneSignal.amount(drone, Math.sqrt(drone.distanceToSqr(minecraft.player)));
         syncLook();
         holdPlayer(minecraft.player);
-        reportBodyPosition(minecraft, minecraft.player);
+        if (!minecraft.player.isPassenger()) reportBodyPosition(minecraft, minecraft.player);
 
         boolean sprint = minecraft.options.keySprint.isDown();
         // 滚筒要排在冲刺之前推进：它是冲刺的判据（rollerDashing），后面处理引爆触发与飞行时
@@ -457,7 +462,7 @@ public final class DroneController {
             return;
         }
 
-        handleChargeTrigger(minecraft, drone, sprint);
+        if (!drone.isVehicle()) handleChargeTrigger(minecraft, drone, sprint);
         fly(minecraft, drone);
         sendMove(drone);
     }
@@ -480,7 +485,7 @@ public final class DroneController {
                 drone.getZ(),
                 Mth.wrapDegrees(drone.getYRot() + OPTICS.yaw()),
                 Mth.clamp(drone.getXRot() + OPTICS.pitch(), -90.0F, 90.0F),
-                (float) rollAngle));
+                (float) (rollAngle + tumble + flipSign * FlightDynamics.flip(flipTicks))));
     }
 
     /**
@@ -680,7 +685,7 @@ public final class DroneController {
         if (!legacyFlight && !drone.isCharging()) {
             lean += drone.flightBank((float) partialTick) * 0.34D;
         }
-        return CAMERA_ROLL_SIGN * (float) ((lean + interpolatedRoll(partialTick) * ROLL_CAMERA_SHARE)
+        return CAMERA_ROLL_SIGN * (float) ((lean + 0.52 * (lastTumble + (tumble - lastTumble) * partialTick) + interpolatedRoll(partialTick) * ROLL_CAMERA_SHARE)
                 * motionStrength);
     }
 
@@ -1257,6 +1262,12 @@ public final class DroneController {
                     : FlightDynamics.step(drift.length(), cruise, alignment, linkLoss,
                             FLIGHT_ACCEL, FLIGHT_DECEL, idle);
         }
+        step = FlightDynamics.loadedStep(step, drone.isVehicle());
+        lastTumble = tumble;
+        tumbleSpeed = (tumbleSpeed - 0.16 * tumble) * 0.81;
+        tumble += tumbleSpeed;
+        if (flipTicks > 0) flipTicks--;
+        if (contactDelay > 0) contactDelay--;
         Vec3 gap = target.subtract(drift);
         double gapLength = gap.length();
         if (gapLength > 1.0E-9D) {
@@ -1279,8 +1290,9 @@ public final class DroneController {
         }
 
         Vec3 before = drone.position();
-        drone.move(MoverType.SELF, drift);
-        if (drone.horizontalCollision || drone.verticalCollision) {
+        Vec3 allowed = drone.clipSling(drift);
+        drone.move(MoverType.SELF, allowed);
+        if (drone.horizontalCollision || drone.verticalCollision || allowed.distanceToSqr(drift) > 1.0E-10) {
             if (legacy) {
                 drift = Vec3.ZERO;
             } else {
@@ -1288,6 +1300,19 @@ public final class DroneController {
                 double hit = drift.subtract(moved).length();
                 if (hit > 0.06D) {
                     impact = Math.min(1.0D, hit / cruise);
+                    if (contactDelay == 0) {
+                        Vec3 blocked = drift.subtract(moved);
+                        double side = blocked.dot(left);
+                        double sign = Math.abs(side) > 0.02 ? side : blocked.y != 0 ? blocked.y : blocked.dot(look);
+                        tumbleSpeed = Math.copySign(FlightDynamics.bump(hit, cruise), sign);
+                        contactDelay = 12;
+                        // Keep the full rotation on the exterior model. The camera follows the damped kick.
+                        if (!drone.isVehicle() && impact >= 0.80) {
+                            flipTicks = 16;
+                            flipSign = Math.copySign(1, sign);
+                            contactDelay = 20;
+                        }
+                    }
                 }
                 drift = new Vec3(FlightDynamics.contact(drift.x, moved.x),
                         FlightDynamics.contact(drift.y, moved.y), FlightDynamics.contact(drift.z, moved.z));

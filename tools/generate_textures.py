@@ -355,6 +355,38 @@ def build_payload_icon(name: str) -> Canvas:
     return canvas
 
 
+def build_fleet_icon(name: str) -> Canvas:
+    canvas = Canvas(16, 16)
+    if name == "remote":
+        for x in (2, 13):
+            canvas.fill(x, 1, 1, 5, STEEL)
+            canvas.fill(x - 1, 9, 3, 5, DARK2)
+        canvas.fill(0, 5, 16, 7, BOLT)
+        canvas.fill(1, 6, 14, 5, DARK)
+        canvas.fill(5, 5, 6, 6, DARK3)
+        canvas.fill(6, 6, 4, 4, CYAN_DEEP)
+        canvas.fill(7, 7, 2, 2, CYAN)
+        for x in (2, 12):
+            canvas.fill(x, 7, 2, 2, STEEL)
+        canvas.set(13, 10, CORE_HOT)
+    elif name == "sling":
+        _module_board(canvas)
+        canvas.fill(3, 3, 10, 2, STEEL)
+        for x in (4, 10):
+            canvas.fill(x, 5, 2, 6, GOLD)
+            canvas.fill(x, 7, 2, 1, STEEL)
+        canvas.fill(5, 10, 6, 2, GOLD)
+        canvas.fill(7, 10, 2, 2, LIGHT)
+    else:
+        _module_board(canvas)
+        for x, h in enumerate((2, 3, 5, 6, 5, 4, 6, 8, 7, 5)):
+            canvas.fill(x + 3, 12 - h, 1, h, CYAN_DEEP)
+            canvas.set(x + 3, 12 - h, CYAN)
+        canvas.fill(3, 12, 10, 1, STEEL)
+        canvas.fill(3, 3, 3, 1, GOLD)
+    return canvas
+
+
 def build_gimbal_icon() -> Canvas:
     canvas = Canvas(16, 16)
     _module_board(canvas)
@@ -866,6 +898,8 @@ def main() -> None:
     for name in ("smoke", "high_explosive", "fragment_hit", "suppressed"):
         folder = "item" if name in ("smoke", "high_explosive") else "mob_effect"
         write(build_payload_icon(name), "textures", folder, name + ".png")
+    for name in ("remote", "sling", "survey"):
+        write(build_fleet_icon(name), "textures", "item", name + ".png")
     write(build_gimbal_icon(), "textures", "item", "gimbal_module.png")
     write(build_item_icon(), "textures", "item", "recon_drone.png")
     write(build_chassis_icon(), "textures", "item", "drone_chassis.png")
