@@ -206,6 +206,10 @@ public final class ClientEvents {
      */
     @SubscribeEvent
     public static void onComputeFov(ViewportEvent.ComputeFov event) {
+        if (CameraScreen.live() != null) {
+            event.setFOV((float) Math.toDegrees(2 * Math.atan(0.5)));
+            return;
+        }
         double scale = DroneController.viewFovScale();
         if (scale != 1.0D) {
             event.setFOV((float) (event.getFOV() * scale));
@@ -314,7 +318,7 @@ public final class ClientEvents {
     public static void onRenderHand(RenderHandEvent event) {
         // The drone is flown from a first person camera, so the player's own arm and held item
         // must stay out of frame.
-        if (DroneController.isLinked()) {
+        if (DroneController.isLinked() || CameraScreen.live() != null) {
             event.setCanceled(true);
         }
     }

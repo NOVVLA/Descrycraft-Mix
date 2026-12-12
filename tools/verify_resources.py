@@ -53,6 +53,8 @@ def main():
     assert abs(span - 2.68) < 0.02, "Scope model and elevated camera disagree"
     for language in ("en_us", "zh_cn"):
         keys = json.loads((ASSETS / "lang" / f"{language}.json").read_text(encoding="utf-8"))
+        for camera in ("copper_camera", "field_camera"):
+            assert f"block.descrycraft.{camera}" in keys
         for item in ("periscope", "lure_module"):
             assert f"item.descrycraft.{item}" in keys and f"item.descrycraft.{item}.desc" in keys
 
@@ -76,11 +78,24 @@ def main():
     assert not tag.get("replace", False), "Mining tag must preserve other blocks"
     assert "descrycraft:module_workbench" in tag["values"]
     assert "descrycraft:launch_box" in tag["values"]
+    for camera, size in (("copper_camera", 8), ("field_camera", 16)):
+        assert f"descrycraft:{camera}" in tag["values"]
+        variants = json.loads((ASSETS / "blockstates" / f"{camera}.json").read_text())["variants"]
+        assert set(variants) == {"facing=" + face for face in ("up", "down", "north", "south", "east", "west")}
+        assert all(v["model"] == f"descrycraft:block/{camera}" for v in variants.values())
+        model = json.loads((ASSETS / "models/block" / f"{camera}.json").read_text())
+        for axis in range(3):
+            lo = min(part["from"][axis] for part in model["elements"])
+            hi = max(part["to"][axis] for part in model["elements"])
+            assert hi - lo == size, (camera, axis)
+        for texture in model["textures"].values():
+            if texture.startswith("descrycraft:"):
+                assert (ASSETS / "textures" / (texture.split(":")[1] + ".png")).is_file()
     block = json.loads((ASSETS / "models/block/launch_box.json").read_text())
     for texture in block["textures"].values():
         assert (ASSETS / "textures" / (texture.split(":")[1] + ".png")).is_file()
     assert json.loads((ASSETS / "blockstates/launch_box.json").read_text())["variants"][""]["model"] == "descrycraft:block/launch_box"
-    print(f"Verified {len(items)} item definitions, {len(recipes)} recipes, launch box resources and mining tags")
+    print(f"Verified {len(items)} item definitions, {len(recipes)} recipes, camera models, launch box resources and mining tags")
 
 
 if __name__ == "__main__":

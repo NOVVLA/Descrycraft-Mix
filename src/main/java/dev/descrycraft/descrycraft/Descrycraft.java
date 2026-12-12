@@ -1,5 +1,6 @@
 package dev.descrycraft.descrycraft;
 
+import dev.descrycraft.descrycraft.camera.FieldCamera;
 import dev.descrycraft.descrycraft.command.ModCommands;
 import dev.descrycraft.descrycraft.config.DescrycraftConfig;
 import dev.descrycraft.descrycraft.entity.ReconDroneEntity;
@@ -48,6 +49,8 @@ public final class Descrycraft {
         dev.descrycraft.descrycraft.registry.DroneEffects.EFFECTS.register(modBus);
         ModMenus.MENUS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
+        modBus.addListener(FieldCamera::register);
+        NeoForge.EVENT_BUS.addListener(FieldCamera::experience);
         modBus.addListener(ModNetwork::register);
         NeoForge.EVENT_BUS.addListener(ModCommands::register);
     }

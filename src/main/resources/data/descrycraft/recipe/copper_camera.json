@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GC",
+    "PP"
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "C": "minecraft:copper_ingot",
+    "P": "minecraft:paper"
+  },
+  "result": {
+    "id": "descrycraft:copper_camera",
+    "count": 1
+  }
+}

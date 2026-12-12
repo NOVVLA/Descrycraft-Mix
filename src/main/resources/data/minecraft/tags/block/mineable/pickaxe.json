@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "descrycraft:module_workbench",
-    "descrycraft:launch_box"
+    "descrycraft:launch_box",
+    "descrycraft:copper_camera",
+    "descrycraft:field_camera"
   ]
 }

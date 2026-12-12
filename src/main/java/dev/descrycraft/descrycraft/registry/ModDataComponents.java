@@ -1,5 +1,6 @@
 package dev.descrycraft.descrycraft.registry;
 
+import dev.descrycraft.descrycraft.camera.Photograph.Plate;
 import com.mojang.serialization.Codec;
 import dev.descrycraft.descrycraft.entity.SurfaceSurvey;
 import dev.descrycraft.descrycraft.Descrycraft;
@@ -87,6 +88,10 @@ public final class ModDataComponents {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> JET_WEAR =
             DATA_COMPONENTS.register("jet_wear", () -> DataComponentType.<Integer>builder()
                     .persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Plate>> PLATE =
+            DATA_COMPONENTS.register("copper_plate", () -> DataComponentType.<Plate>builder()
+                    .persistent(Plate.CODEC).networkSynchronized(ByteBufCodecs.fromCodec(Plate.CODEC)).build());
 
     private ModDataComponents() {
     }

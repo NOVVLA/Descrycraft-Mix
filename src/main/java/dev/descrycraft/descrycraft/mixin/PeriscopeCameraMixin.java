@@ -1,5 +1,6 @@
 package dev.descrycraft.descrycraft.mixin;
 
+import dev.descrycraft.descrycraft.client.CameraScreen;
 import dev.descrycraft.descrycraft.item.PeriscopeItem;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -14,10 +15,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class PeriscopeCameraMixin {
     @Shadow protected abstract void setPosition(Vec3 position);
 
+    @Shadow protected abstract void setRotation(float yaw, float pitch, float roll);
+
     @Inject(method = "alignWithEntity", at = @At("TAIL"))
     private void descrycraft$raise(float partial, CallbackInfo ci) {
         var camera = (Camera) (Object) this;
         var player = Minecraft.getInstance().player;
+        var live = CameraScreen.live();
+        if (live != null && camera.entity() == player) {
+            var facing = live.facing();
+            setRotation(facing.getAxis().isVertical() ? 0 : facing.toYRot(), -90F * facing.getStepY(), 0);
+            setPosition(Vec3.atCenterOf(live.pos()).add(facing.getUnitVec3().scale(0.53)));
+            return;
+        }
         if (camera.entity() != player || camera.isDetached() || !PeriscopeItem.raised(player)) return;
         var lens = player.getPosition(partial).add(PeriscopeItem.lens(player).subtract(player.position()));
         if (PeriscopeItem.clear(player)) setPosition(lens);

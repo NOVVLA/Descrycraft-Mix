@@ -65,6 +65,7 @@ def boot(commands):
         assert "Verified inventory bench" in text and "Verified goggle ground" in text, "Bench or goggles failed"
         assert "Verified Gaussian dependency" in text, "Gaussian splat checks did not complete"
         assert "Verified scope orders" in text, "Dispatch checks did not complete"
+        assert "Verified camera shutter" in text, "Camera checks did not complete"
         assert "Verified periscope height" in text, "Periscope checks did not complete"
         assert "Verified jet throttle, wear, collision and broadcast range" in text, "Jet checks did not complete"
         assert "Verified stacked launch, sight, inventory, spacing and succession" in text, "Launch checks did not complete"
@@ -108,6 +109,7 @@ def main():
 
     # A conflicting legacy value must not override the new-format save on restart.
     log = boot(["descrycraft doorinteract"])
+    assert "Verified camera restart" in log, "Camera failed to resume after restart"
     assert "Migrated legacy drone settings" not in log, "Migration repeated after restart"
     assert "enabled" in log, "New-format setting did not survive restart"
     print("Verified dedicated-server startup, legacy migration and new-format persistence")

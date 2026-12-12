@@ -801,6 +801,49 @@ def build_graphite_battery_icon() -> Canvas:
 
 
 # --------------------------------------------------------------------------- workbench
+def build_camera(face: str) -> Canvas:
+    c = Canvas(16, 16)
+    dark = (19, 24, 27, 255)
+    brass = (215, 139, 76, 255)
+    base = (119, 65, 38) if face == "leather" else (64, 84, 80)
+    for y in range(16):
+        for x in range(16):
+            delta = ((x * 23 + y * 19 + x * y * 7) % 15) - 8
+            c.set(x, y, tuple(v + delta for v in base) + (255,))
+    c.outline(0, 0, 16, 16, dark)
+    c.fill(1, 1, 14, 1, (169, 93, 47, 255) if face == "leather" else (97, 123, 112, 255))
+    for x in (1, 14):
+        for y in (1, 14):
+            c.set(x, y, brass)
+    if face == "leather":
+        for y in (3, 12):
+            c.fill(1, y, 14, 1, brass)
+            c.fill(1, y + 1, 14, 1, (76, 39, 24, 255))
+    elif face == "rear":
+        c.fill(2, 3, 12, 9, dark)
+        c.fill(3, 4, 10, 7, (13, 51, 58, 255))
+        for x, height in enumerate((1, 2, 1, 3, 5, 4, 3, 2, 1, 2)):
+            c.fill(x + 3, 10 - height, 1, height, (34, 117, 117, 255))
+            c.set(x + 3, 10 - height, CYAN)
+        c.fill(3, 13, 5, 1, dark)
+        c.fill(11, 13, 2, 1, (250, 73, 38, 255))
+    elif face == "lens":
+        shades = [dark, (40, 59, 64, 255), brass, dark, (13, 61, 72, 255), CYAN_DEEP, dark]
+        for y in range(16):
+            for x in range(16):
+                r = math.hypot(x - 7.5, y - 7.5)
+                c.set(x, y, shades[min(6, max(0, int(8 - r)))])
+        c.fill(5, 5, 3, 1, (219, 255, 245, 255))
+        c.fill(5, 6, 1, 2, CYAN)
+        c.set(10, 10, CYAN)
+    else:
+        for y in (4, 6, 8):
+            c.fill(4, y, 8, 1, dark)
+        c.fill(1, 12, 14, 1, brass)
+        c.fill(1, 13, 14, 1, (104, 58, 36, 255))
+    return c
+
+
 def build_launch_box(top: bool) -> Canvas:
     canvas = Canvas(16, 16)
     canvas.fill(0, 0, 16, 16, DARK2)
@@ -1015,6 +1058,8 @@ def main() -> None:
     write(build_alert_radar_module_icon(), "textures", "item", "alert_radar_module.png")
     write(build_follow_module_icon(), "textures", "item", "follow_module.png")
 
+    for face in ("leather", "side", "lens", "rear"):
+        write(build_camera(face), "textures", "block", "camera_" + face + ".png")
     for side in ("top", "side"):
         write(build_launch_box(side == "top"), "textures", "block", "launch_box_" + side + ".png")
     write(build_workbench_block(), "textures", "block", "module_workbench.png")

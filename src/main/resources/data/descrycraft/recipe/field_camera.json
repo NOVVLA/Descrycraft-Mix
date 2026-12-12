@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "III",
+    "SCO",
+    "RQR"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "S": "minecraft:spyglass",
+    "C": "descrycraft:copper_camera",
+    "O": "minecraft:observer",
+    "R": "minecraft:redstone",
+    "Q": "minecraft:quartz"
+  },
+  "result": {
+    "id": "descrycraft:field_camera",
+    "count": 1
+  }
+}

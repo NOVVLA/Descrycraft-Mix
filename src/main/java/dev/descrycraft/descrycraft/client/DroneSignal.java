@@ -49,7 +49,7 @@ public final class DroneSignal {
     public static final double NO_BATTERY_SEVERITY = 1.8D;
 
     private record Frame(float radius, float radialBlur, float loss, float tube, float broadcast,
-                         int droneId, int tick, boolean gaussian) {}
+                         int droneId, int tick, boolean gaussian, boolean thermal) {}
 
     private DroneSignal() {}
 
@@ -91,7 +91,9 @@ public final class DroneSignal {
     public static void extract(LevelRenderState state) {
         Minecraft minecraft = Minecraft.getInstance();
         Frame frame = null;
-        if (DroneController.isLinked() && minecraft.player != null
+        if (CameraScreen.live() != null) {
+            frame = new Frame(0, 0, 0, 0, 0, -1, 0, false, true);
+        } else if (DroneController.isLinked() && minecraft.player != null
                 && minecraft.getCameraEntity() instanceof ReconDroneEntity drone) {
             double distance = Math.sqrt(drone.distanceToSqr(minecraft.player));
             float loss = (float) visualLoss(drone, distance);
@@ -99,7 +101,7 @@ public final class DroneSignal {
             float tube = !drone.broadcast() && drone.isAttackDrone() && drone.hasBattery() ? (float) amount(drone, distance) : 0.0F;
             frame = new Frame(MAX_RADIUS * loss, DroneShake.radialBlur(),
                     drone.hasBattery() ? loss : 0.0F, tube, drone.broadcast() ? (float) amount(drone, distance) : 0,
-                    drone.getId(), drone.tickCount, drone.hasModule(DroneModules.GAUSSIAN));
+                    drone.getId(), drone.tickCount, drone.hasModule(DroneModules.GAUSSIAN), false);
         }
         state.setRenderData(FRAME, frame);
     }
@@ -113,7 +115,7 @@ public final class DroneSignal {
         if (frame.broadcast() <= 0) broadcastDrone = -1;
         boolean clear = frame.broadcast() <= 0 && frame.tube() <= 0.0F && frame.loss() < 0.12F
                 && frame.radius() < 0.5F && frame.radialBlur() <= 0.001F;
-        if (clear && !frame.gaussian()) {
+        if (clear && !frame.gaussian() && !frame.thermal()) {
             cachedDrone = -1;
             return;
         }
@@ -161,7 +163,8 @@ public final class DroneSignal {
                         .putVec4(digital ? (float) phase : index == last ? frame.loss() : 0.0F,
                                 digital ? span : frame.tick() % 12000,
                                 index == last ? frame.tube() : 0.0F,
-                                digital ? (index == last ? -1 : frame.broadcast()) : 0)
+                                frame.thermal() ? (index == last ? -2 : -1)
+                                        : digital ? (index == last ? -1 : frame.broadcast()) : 0)
                         .putVec4(index == last && frame.gaussian() ? Camera.PROJECTION_Z_NEAR : 0,
                                 camera.depthFar, 1 / camera.projectionMatrix.m00(), 1 / camera.projectionMatrix.m11());
             }

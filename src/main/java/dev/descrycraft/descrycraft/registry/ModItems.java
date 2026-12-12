@@ -1,5 +1,6 @@
 package dev.descrycraft.descrycraft.registry;
 
+import dev.descrycraft.descrycraft.item.CopperCameraItem;
 import dev.descrycraft.descrycraft.Descrycraft;
 import dev.descrycraft.descrycraft.item.BatteryItem;
 import dev.descrycraft.descrycraft.item.PeriscopeItem;
@@ -15,6 +16,11 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Descrycraft.MOD_ID);
+
+    public static final DeferredItem<CopperCameraItem> COPPER_CAMERA = ITEMS.registerItem("copper_camera",
+            p -> new CopperCameraItem(ModBlocks.COPPER_CAMERA.get(), p), () -> new Item.Properties().stacksTo(1).useBlockDescriptionPrefix());
+    public static final DeferredItem<BlockItem> FIELD_CAMERA =
+            ITEMS.registerSimpleBlockItem("field_camera", ModBlocks.FIELD_CAMERA);
 
     public static final DeferredItem<BlockItem> LAUNCH_BOX =
             ITEMS.registerSimpleBlockItem("launch_box", ModBlocks.LAUNCH_BOX);

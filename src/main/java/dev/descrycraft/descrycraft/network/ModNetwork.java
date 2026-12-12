@@ -43,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public final class ModNetwork {
-    public static final String VERSION = "10";
+    public static final String VERSION = "11";
 
     private ModNetwork() {
     }
@@ -63,6 +63,7 @@ public final class ModNetwork {
      */
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(VERSION);
+        registrar.playToServer(CameraClose.TYPE, CameraClose.STREAM_CODEC, CameraClose::handle);
         registrar.playToServer(LaunchRequest.TYPE, LaunchRequest.STREAM_CODEC, LaunchRequest::handle);
         registrar.playToServer(FitRequest.TYPE, FitRequest.STREAM_CODEC, DroneFitting::request);
         registrar.playToServer(DroneActionPayload.TYPE, DroneActionPayload.STREAM_CODEC, ModNetwork::handleAction);
@@ -73,6 +74,7 @@ public final class ModNetwork {
         if (FMLEnvironment.getDist() == Dist.DEDICATED_SERVER) {
             registrar.playToClient(DroneLinkPayload.TYPE, DroneLinkPayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(DroneScanPayload.TYPE, DroneScanPayload.STREAM_CODEC, ModNetwork::ignore);
+            registrar.playToClient(CameraAlbum.TYPE, CameraAlbum.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(ScopePayload.TYPE, ScopePayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(GogglePayload.TYPE, GogglePayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(FleetPayload.TYPE, FleetPayload.STREAM_CODEC, ModNetwork::ignore);

@@ -51,6 +51,14 @@ final class ScopeOverlay {
         });
         event.registerEntityModifier(new TypeToken<EntityRenderer<Entity, EntityRenderState>>() {},
                 (Entity entity, EntityRenderState state) -> {
+                    if (state instanceof net.minecraft.client.renderer.entity.state.LivingEntityRenderState living
+                            && CameraScreen.live() != null) {
+                        living.lightCoords = net.minecraft.util.LightCoordsUtil.FULL_BRIGHT;
+                        living.setRenderData(CameraScreen.THERMAL, true);
+                        living.hasRedOverlay = true;
+                        living.outlineColor = 0;
+                        return;
+                    }
                     if (state instanceof AvatarRenderState avatar && entity instanceof Player player
                             && PeriscopeItem.raised(player)) avatar.xRot = 0;
                     if (entity.level() != world || snapshot == null || !(entity instanceof LivingEntity)) return;

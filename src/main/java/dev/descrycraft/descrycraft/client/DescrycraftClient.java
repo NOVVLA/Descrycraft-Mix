@@ -1,5 +1,6 @@
 package dev.descrycraft.descrycraft.client;
 
+import dev.descrycraft.descrycraft.network.CameraAlbum;
 import dev.descrycraft.descrycraft.Descrycraft;
 import dev.descrycraft.descrycraft.network.DroneAlertPayload;
 import dev.descrycraft.descrycraft.network.DroneLinkPayload;
@@ -131,6 +132,7 @@ public final class DescrycraftClient {
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         event.registrar(ModNetwork.VERSION)
+                .playToClient(CameraAlbum.TYPE, CameraAlbum.STREAM_CODEC, CameraScreen::open)
                 .playToClient(ScopePayload.TYPE, ScopePayload.STREAM_CODEC, ScopeOverlay::receive)
                 .playToClient(GogglePayload.TYPE, GogglePayload.STREAM_CODEC, FlightGoggles::receive)
                 .playToClient(FleetPayload.TYPE, FleetPayload.STREAM_CODEC, FleetScreen::open)

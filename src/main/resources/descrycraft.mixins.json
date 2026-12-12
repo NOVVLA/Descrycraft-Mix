@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "dev.descrycraft.descrycraft.mixin",
-  "client": ["PeriscopeCameraMixin"],
+  "client": ["PeriscopeCameraMixin", "ThermalTintMixin"],
   "mixins": [
     "ChunkMapMixin", "TrackedEntityMixin", "PlayerChunkSenderMixin",
     "SmokeMobMixin", "SmokeNodeMixin", "SmokeMovementMixin",

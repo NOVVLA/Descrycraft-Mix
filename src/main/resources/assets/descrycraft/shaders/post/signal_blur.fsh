@@ -12,6 +12,18 @@ layout(location = 0) in vec2 texCoord;
 layout(location = 0) out vec4 fragColor;
 
 void signalPass() {
+    // Thermal viewer. The living-entity pass has already applied the red overlay and depth test.
+    if (Link.w < -1.5) {
+        vec3 src = texture(InSampler, texCoord).rgb;
+        float lum = dot(src, vec3(0.25, 0.60, 0.15));
+        float d = texture(DepthSampler, texCoord).r;
+        float warmth = smoothstep(0.13, 0.26, src.r) * (1.0 - smoothstep(0.02, 0.12, max(src.g, src.b)));
+        vec3 cold = mix(vec3(0.011, 0.023, 0.08), vec3(0.19, 0.34, 0.51),
+                        clamp(lum * 0.72 + min(0.30, d * 21.0), 0.0, 1.0));
+        vec3 hot = mix(vec3(0.98, 0.14, 0.01), vec3(1.0, 0.97, 0.76), smoothstep(0.22, 0.85, src.r));
+        fragColor = vec4(mix(cold, hot, warmth), 1.0);
+        return;
+    }
     if (Link.w < 0.0) {
         fragColor = texture(InSampler, texCoord);
         return;

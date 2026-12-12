@@ -213,6 +213,7 @@ public final class DroneInventoryCheck {
         long deadline = System.nanoTime() + 15_000_000_000L;
         event.getServer().managedBlock(() -> level.isPositionEntityTicking(origin) || System.nanoTime() > deadline);
         check(level.isPositionEntityTicking(origin), "Test chunk not ticking");
+        dev.descrycraft.descrycraft.camera.CameraCheck.run(level);
         dev.descrycraft.descrycraft.server.ScopeCheck.run(level);
         dev.descrycraft.descrycraft.entity.JetCheck.run(level, player);
         var drone = ModEntities.ATTACK_DRONE.get().create(level, EntitySpawnReason.COMMAND);
