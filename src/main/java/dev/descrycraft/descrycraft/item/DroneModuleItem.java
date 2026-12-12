@@ -51,6 +51,7 @@ public class DroneModuleItem extends Item {
         }
         builder.accept(Component.translatable(this.getDescriptionId() + ".desc")
                 .withStyle(ChatFormatting.GRAY));
+        if (this.flag == DroneModules.COMPUTE) builder.accept(DroneModules.modelName(stack));
         // One line per prerequisite, named from the module items themselves. The old version
         // hardcoded "requires the customization module" for every module that had any
         // prerequisite at all, which is wrong the moment a module gates on another module rather

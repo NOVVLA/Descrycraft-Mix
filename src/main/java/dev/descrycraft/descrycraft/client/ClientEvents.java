@@ -166,6 +166,7 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onClientTickPre(ClientTickEvent.Pre event) {
         ScopeOverlay.input();
+        PatrolOverlay.input();
         DroneController.swallowUiKeys();
     }
 
@@ -206,6 +207,10 @@ public final class ClientEvents {
      */
     @SubscribeEvent
     public static void onComputeFov(ViewportEvent.ComputeFov event) {
+        if (PatrolOverlay.scoped()) {
+            event.setFOV((float) Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(event.getFOV()) / 2) / 4)));
+            return;
+        }
         if (CameraScreen.live() != null) {
             event.setFOV((float) Math.toDegrees(2 * Math.atan(0.5)));
             return;
@@ -297,6 +302,7 @@ public final class ClientEvents {
         DroneMarkerOverlay.render(event.getGuiGraphics());
         // 被探测警告画在最上层：它是"立刻看一眼"的信息，压在标记与面罩之上才不会被漏掉。
         DroneDetectWarning.render(event.getGuiGraphics());
+        PatrolOverlay.render(event.getGuiGraphics());
     }
 
     /**
@@ -308,6 +314,7 @@ public final class ClientEvents {
      */
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        PatrolOverlay.reset();
         DroneMarkerOverlay.clear();
         ScopeOverlay.clear();
         FlightGoggles.clear();
@@ -318,7 +325,7 @@ public final class ClientEvents {
     public static void onRenderHand(RenderHandEvent event) {
         // The drone is flown from a first person camera, so the player's own arm and held item
         // must stay out of frame.
-        if (DroneController.isLinked() || CameraScreen.live() != null) {
+        if (DroneController.isLinked() || CameraScreen.live() != null || PatrolOverlay.scoped()) {
             event.setCanceled(true);
         }
     }
@@ -330,6 +337,11 @@ public final class ClientEvents {
      */
     @SubscribeEvent
     public static void onInteractionKey(InputEvent.InteractionKeyMappingTriggered event) {
+        if (PatrolOverlay.held() && event.isAttack()) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
         if (FittingAnimation.active()) {
             event.setCanceled(true);
             event.setSwingHand(false);
@@ -358,6 +370,10 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onRenderGuiLayer(RenderGuiLayerEvent.Pre event) {
+        if (PatrolOverlay.scoped() && VanillaGuiLayers.CROSSHAIR.equals(event.getName())) {
+            event.setCanceled(true);
+            return;
+        }
         if (!DroneController.isLinked()) {
             return;
         }

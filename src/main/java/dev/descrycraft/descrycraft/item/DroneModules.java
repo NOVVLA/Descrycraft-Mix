@@ -52,17 +52,21 @@ public final class DroneModules {
     public static final int JET = 32768;
     public static final int GAUSSIAN = 65536;
     public static final int LURE = 131072;
+    public static final int COMPUTE = 1 << 18;
+    // Configuration travels in the existing synced loadout, not as a removable board.
+    public static final int MODEL = 1 << 19;
     public static final int JET_LIFE = 6000 * 10;
     public static final int PAYLOADS = HIGH_EXPLOSIVE | SMOKE;
     public static final int RECON_ONLY = GAUSSIAN | SURVEY | GIMBAL | RECON_BOOST | ALERT_RADAR | CONTAINER_MARKER;
 
     public static boolean supports(boolean attack, int flag) {
-        return Integer.bitCount(flag) == 1 && has(ALL, flag) && !has(flag, attack ? RECON_ONLY : PAYLOADS);
+        return flag != MODEL && Integer.bitCount(flag) == 1 && has(ALL, flag) && !has(flag, attack ? RECON_ONLY : PAYLOADS);
     }
 
     public static int running(int installed, int off, boolean attack) {
         int active = installed & ALL & ~off & (attack ? ~RECON_ONLY : ~PAYLOADS);
         if (!has(active, SURVEY)) active &= ~GAUSSIAN;
+        if (!has(active, COMPUTE)) active &= ~MODEL;
         // Malformed old stacks never combine effects.
         return has(active, SMOKE) ? active & ~HIGH_EXPLOSIVE : active;
     }
@@ -75,7 +79,7 @@ public final class DroneModules {
      * hand, which silently drops a new module the moment one is added - so they read this instead.
      */
     public static final int ALL = LURE | BROADCAST | JET | GAUSSIAN | SURVEY | SLING | PAYLOADS | GIMBAL | SIGNAL_MK1 | SIGNAL_MK2 | SPEED
-            | RECON_BOOST | ALERT_RADAR | CONTAINER_MARKER | FOLLOW;
+            | RECON_BOOST | ALERT_RADAR | CONTAINER_MARKER | FOLLOW | COMPUTE | MODEL;
 
     /**
      * The same flags, in the order they should be listed.
@@ -86,7 +90,22 @@ public final class DroneModules {
      * the same sequence the player picked them up in.
      */
     public static final int[] FLAGS = {SURVEY, GAUSSIAN, LURE, SLING, HIGH_EXPLOSIVE, SMOKE, GIMBAL, RECON_BOOST, CONTAINER_MARKER, ALERT_RADAR,
-            SIGNAL_MK1, SIGNAL_MK2, SPEED, FOLLOW, BROADCAST, JET};
+            SIGNAL_MK1, SIGNAL_MK2, SPEED, FOLLOW, BROADCAST, JET, COMPUTE};
+
+    public static boolean programmable(ItemStack stack) {
+        return stack.getCount() == 1 && (stack.is(ModItems.COMPUTE_MODULE.get())
+                || isDrone(stack) && has(of(stack), COMPUTE));
+    }
+
+    public static void program(ItemStack stack, boolean enabled) {
+        if (!programmable(stack)) return;
+        set(stack, enabled ? of(stack) | MODEL : of(stack) & ~MODEL);
+        setOff(stack, offOf(stack) & ~MODEL);
+    }
+
+    public static Component modelName(ItemStack stack) {
+        return Component.translatable(has(of(stack), MODEL) ? "compute.descrycraft.model" : "compute.descrycraft.empty");
+    }
 
     private DroneModules() {
     }
@@ -160,7 +179,7 @@ public final class DroneModules {
     }
 
     public static boolean canRemove(int installed, int flag) {
-        return Integer.bitCount(flag) == 1 && has(ALL, flag) && has(installed, flag)
+        return flag != MODEL && Integer.bitCount(flag) == 1 && has(ALL, flag) && has(installed, flag)
                 && !(flag == SIGNAL_MK1 && has(installed, SIGNAL_MK2))
                 && !(flag == SURVEY && has(installed, GAUSSIAN));
     }
@@ -171,6 +190,10 @@ public final class DroneModules {
         }
         ItemStack board = moduleStack(flag);
         if (!board.isEmpty()) {
+            if (flag == COMPUTE) {
+                program(board, has(of(stack), MODEL));
+                program(stack, false);
+            }
             if (flag == JET) {
                 board.setDamageValue(jetWear(stack));
                 stack.remove(ModDataComponents.JET_WEAR.get());
@@ -183,7 +206,7 @@ public final class DroneModules {
 
     /** Writes the switched-off mask; zero clears the component, for the same reason as {@link #set}. */
     public static void setOff(ItemStack stack, int mask) {
-        mask &= ALL;
+        mask &= ALL & ~MODEL;
         if (mask == 0) {
             stack.remove(ModDataComponents.DRONE_MODULES_OFF.get());
         } else {
@@ -205,6 +228,7 @@ public final class DroneModules {
     /** {@return the item that installs the given single-bit flag, or an empty stack} */
     public static ItemStack moduleStack(int flag) {
         return switch (flag) {
+            case COMPUTE -> new ItemStack(ModItems.COMPUTE_MODULE.get());
             case LURE -> new ItemStack(ModItems.LURE_MODULE.get());
             case SURVEY -> new ItemStack(ModItems.SURVEY.get());
             case GAUSSIAN -> new ItemStack(ModItems.GAUSSIAN_MODULE.get());

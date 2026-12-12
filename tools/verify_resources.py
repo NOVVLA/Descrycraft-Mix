@@ -55,7 +55,8 @@ def main():
         keys = json.loads((ASSETS / "lang" / f"{language}.json").read_text(encoding="utf-8"))
         for camera in ("copper_camera", "field_camera"):
             assert f"block.descrycraft.{camera}" in keys
-        for item in ("periscope", "lure_module"):
+        assert "block.descrycraft.server" in keys
+        for item in ("periscope", "lure_module", "compute_module"):
             assert f"item.descrycraft.{item}" in keys and f"item.descrycraft.{item}.desc" in keys
 
     recipes = list((RESOURCES / "data/descrycraft/recipe").glob("*.json"))
@@ -78,6 +79,21 @@ def main():
     assert not tag.get("replace", False), "Mining tag must preserve other blocks"
     assert "descrycraft:module_workbench" in tag["values"]
     assert "descrycraft:launch_box" in tag["values"]
+    assert "descrycraft:livens_rack" in tag["values"]
+    rack = json.loads((ASSETS / "blockstates/livens_rack.json").read_text())["variants"]
+    assert len(rack) == 8
+    for i, facing in enumerate(("north", "east", "south", "west")):
+        for loaded, model_name in (("true", "livens_loaded"), ("false", "livens_rack")):
+            variant = rack[f"facing={facing},loaded={loaded}"]
+            assert variant["model"] == f"descrycraft:block/{model_name}" and variant["y"] == 90 * i
+    for path in ("block/livens_loaded", "block/livens_rack", "item/patrol_rifle", "item/committee_ammo"):
+        mesh = json.loads((ASSETS / "models" / f"{path}.json").read_text())
+        for part in mesh["elements"]:
+            assert all(-16 <= a < b <= 32 for a, b in zip(part["from"], part["to"])), part
+            assert all(face["texture"].removeprefix("#") in mesh["textures"] for face in part["faces"].values())
+    assert "descrycraft:server" in tag["values"]
+    assert json.loads((ASSETS / "blockstates/server.json").read_text())["variants"][""]["model"] == "descrycraft:block/server"
+    assert (RESOURCES / "data/descrycraft/loot_table/blocks/server.json").is_file()
     for camera, size in (("copper_camera", 8), ("field_camera", 16)):
         assert f"descrycraft:{camera}" in tag["values"]
         variants = json.loads((ASSETS / "blockstates" / f"{camera}.json").read_text())["variants"]

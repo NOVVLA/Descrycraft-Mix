@@ -64,6 +64,9 @@ def boot(commands):
         text = "".join(log)
         assert "Verified inventory bench" in text and "Verified goggle ground" in text, "Bench or goggles failed"
         assert "Verified Gaussian dependency" in text, "Gaussian splat checks did not complete"
+        assert "Verified compute sessions" in text, "Compute module checks did not complete"
+        assert "Verified FE compatibility" in text, "Power checks did not complete"
+        assert "Verified Livens group" in text, "Livens checks did not complete"
         assert "Verified scope orders" in text, "Dispatch checks did not complete"
         assert "Verified camera shutter" in text, "Camera checks did not complete"
         assert "Verified periscope height" in text, "Periscope checks did not complete"

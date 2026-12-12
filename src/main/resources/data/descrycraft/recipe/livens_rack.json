@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "IGI",
+    "SRS"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:green_dye",
+    "S": "minecraft:stone",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "descrycraft:livens_rack",
+    "count": 1
+  }
+}

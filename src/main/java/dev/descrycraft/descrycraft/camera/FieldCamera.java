@@ -39,7 +39,7 @@ import net.neoforged.neoforge.common.world.chunk.TicketController;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 
-public final class FieldCamera extends BlockEntity {
+public final class FieldCamera extends dev.descrycraft.descrycraft.power.PoweredBlock {
     private static final String SEEN = "descrycraft:photographed";
     private static final TicketController TICKETS = new TicketController(
             Identifier.fromNamespaceAndPath(Descrycraft.MOD_ID, "copper_camera"), (level, helper) -> {
@@ -72,6 +72,10 @@ public final class FieldCamera extends BlockEntity {
     public List<Photograph> album() { return List.copyOf(shots); }
 
     void open(ServerPlayer viewer, Direction front) {
+        if (!copper && !ready(8)) {
+            dev.descrycraft.descrycraft.power.Power.warn(viewer);
+            return;
+        }
         viewers.add(viewer.getUUID());
         PacketDistributor.sendToPlayer(viewer, new CameraAlbum(worldPosition, front, album(), false));
     }
@@ -160,7 +164,20 @@ public final class FieldCamera extends BlockEntity {
             }
             if (now % 200 == 0) camera.setChanged();
         }
-        if ((now + pos.asLong()) % 4 == 0) camera.observe(server, state.getValue(FieldCameraBlock.FACING));
+        if ((now + pos.asLong()) % 4 != 0) return;
+        Direction front = state.getValue(FieldCameraBlock.FACING);
+        if (!camera.copper) {
+            if (!camera.ready(8)) {
+                for (UUID id : camera.viewers) {
+                    if (server.getPlayerByUUID(id) instanceof ServerPlayer player)
+                        PacketDistributor.sendToPlayer(player, new CameraAlbum(pos, front, List.of(), true));
+                }
+                camera.viewers.clear();
+                return;
+            }
+            camera.spend(8);
+        }
+        camera.observe(server, front);
     }
 
     private record Candidate(Mob mob, Vec3 local, double offset, boolean entering) {}

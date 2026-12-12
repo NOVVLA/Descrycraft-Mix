@@ -2,7 +2,9 @@
   "replace": false,
   "values": [
     "descrycraft:module_workbench",
+    "descrycraft:server",
     "descrycraft:launch_box",
+    "descrycraft:livens_rack",
     "descrycraft:copper_camera",
     "descrycraft:field_camera"
   ]

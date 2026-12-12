@@ -40,6 +40,7 @@ public final class DescrycraftConfig {
     public static final class Common {
 
         public final ModConfigSpec.IntValue maxDeployed;
+        public final ModConfigSpec.IntValue energyMode;
         public final ModConfigSpec.DoubleValue linkRange;
         public final ModConfigSpec.DoubleValue staticOnset;
         public final ModConfigSpec.DoubleValue staticStep;
@@ -116,6 +117,8 @@ public final class DescrycraftConfig {
         public final ModConfigSpec.IntValue chargeStaticTicks;
 
         Common(ModConfigSpec.Builder builder) {
+            energyMode = builder.comment("External FE: -1 standalone, 0 auto, 1 required")
+                    .defineInRange("energyMode", 0, -1, 1);
             builder.comment("无人机本体：速度、链路、投掷与生命").push("drone");
             maxDeployed = builder
                     .comment("每名玩家同时可以放飞的无人机数量")

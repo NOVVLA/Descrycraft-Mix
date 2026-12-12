@@ -118,6 +118,7 @@ public final class DroneInventoryCheck {
         System.out.println("Verified creative fitting and slot sync");
         check(ReconDroneEntity.BATTERY_DRAIN_TICKS == 120, "Wrong default battery interval");
         var bench = new ModuleWorkbenchMenu(8, inv);
+        dev.descrycraft.descrycraft.entity.ComputeCheck.inventory(player, bench);
         inv.setItem(3, DroneModules.droneStack(0, false));
         inv.setItem(6, DroneModules.droneStack(0, true));
         inv.setItem(29, new ItemStack(ModItems.SURVEY.get(), 2));
@@ -216,6 +217,9 @@ public final class DroneInventoryCheck {
         dev.descrycraft.descrycraft.camera.CameraCheck.run(level);
         dev.descrycraft.descrycraft.server.ScopeCheck.run(level);
         dev.descrycraft.descrycraft.entity.JetCheck.run(level, player);
+        dev.descrycraft.descrycraft.entity.ComputeCheck.run(level, player);
+        dev.descrycraft.descrycraft.power.PowerCheck.run(player);
+        dev.descrycraft.descrycraft.block.LivensCheck.run(player);
         var drone = ModEntities.ATTACK_DRONE.get().create(level, EntitySpawnReason.COMMAND);
         drone.setBattery(new ItemStack(ModItems.COPPER_BATTERY.get()));
         var center = new net.minecraft.world.phys.Vec3(8.5, 100.5, 8.5);
@@ -437,37 +441,68 @@ public final class DroneInventoryCheck {
         level.removeBlock(origin, false);
         ReconDroneEntity.MAX_DEPLOYED = limit;
         System.out.println("Verified stacked launch, sight, inventory, spacing and succession");
-        for (int distance : new int[]{1, 6, -5, 10, 11, 3, 4}) {
-            boolean heavy = distance == 3 || distance == 4;
+        var horse = EntityTypes.ZOMBIE_HORSE.create(level, EntitySpawnReason.COMMAND);
+        float air = horse.getMaxHealth() * 1.5F;
+        for (int distance : new int[]{1, 2, 6, -5, 7, 10, 11, 18, 19, 25, 26, 3, 4, -4, 9, 12}) {
+            boolean heavy = distance == 3 || Math.abs(distance) == 4 || distance == 9 || distance == 12;
+            int range = Math.abs(distance);
             drone.setModules(heavy ? DroneModules.HIGH_EXPLOSIVE : 0);
             var target = EntityTypes.COW.create(level, EntitySpawnReason.COMMAND);
             target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);
             target.setHealth(200);
-            target.setPos(distance >= 10 ? center.add(0, distance, 0) : center.add(distance, 0, 0));
+            target.setPos(distance >= 7 ? center.add(0, distance, 0) : center.add(distance, 0, 0));
             check(level.addFreshEntity(target) && level.getEntity(target.getId()) == target, "Target not loaded at " + distance);
-            var hit = origin.above();
-            var hard = distance == 3 ? Blocks.OBSIDIAN : Blocks.NETHERITE_BLOCK;
+            var hit = origin.south();
             if (heavy) {
-                level.setBlockAndUpdate(hit, hard.defaultBlockState());
-                level.setBlockAndUpdate(hit.above(), hard.defaultBlockState());
+                level.setBlockAndUpdate(hit, Blocks.BEDROCK.defaultBlockState());
+                level.setBlockAndUpdate(hit.above(), Blocks.BEDROCK.defaultBlockState());
+                level.setBlockAndUpdate(hit.south(), Blocks.OBSIDIAN.defaultBlockState());
+                level.setBlockAndUpdate(hit.south().above(), Blocks.NETHERITE_BLOCK.defaultBlockState());
             }
-            if (distance == -5) {
+            if (distance < 0) {
                 for (var pos : BlockPos.betweenClosed(origin.offset(-2,-1,-1), origin.offset(-2,2,1)))
                     level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
             }
             DroneImpact.apply(level, drone, center, heavy ? hit : null);
-            int damage = switch (distance) { case 1 -> 15; case 6 -> 30; case 3 -> 80; default -> 0; };
+            float damage = heavy ? (range <= 3 ? 180 : 0) : range <= 10 ? air + (range <= 1 ? 15 : 0) : 0;
             check(target.getHealth() == 200 - damage, "Unexpected health at " + distance + " = " + target.getHealth());
-            check(target.hasEffect(DroneEffects.FRAGMENT) == (!heavy && distance <= 10), "Fragment range");
-            check(target.hasEffect(DroneEffects.SUPPRESSED) == (!heavy && distance <= 6), "Suppression range");
+            check(target.hasEffect(DroneEffects.FRAGMENT) == (!heavy && range <= 25), "Fragment range " + distance);
+            check(target.hasEffect(DroneEffects.SUPPRESSED) == (!heavy && distance > 0 && range <= 18),
+                    "Suppression range / cover " + distance);
+            if (distance < 0) {
+                check(level.getBlockState(origin.west(2)).isAir() == heavy, "Wall destruction");
+                for (var pos : BlockPos.betweenClosed(origin.offset(-2,-1,-1), origin.offset(-2,2,1)))
+                    level.removeBlock(pos, false);
+            }
             if (heavy) {
-                check(level.getBlockState(hit).isAir() && level.getBlockState(hit.above()).is(hard), "Direct block");
+                check(level.getBlockState(hit).isAir() && level.getBlockState(hit.above()).is(Blocks.BEDROCK)
+                        && level.getBlockState(hit.south()).isAir() && level.getBlockState(hit.south().above()).isAir(),
+                        "Direct bedrock / adjacent hard blocks");
                 level.removeBlock(hit.above(), false);
+                boolean shock = distance > 0 && range <= 9;
+                check(target.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA) == shock
+                        && target.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS) == shock,
+                        "Shock range / cover " + distance);
+                if (distance == 4) {
+                    target.setNoGravity(true);
+                    target.setNoAi(true);
+                    float yaw = target.getYRot();
+                    float total = 0;
+                    for (int tick = 1; tick <= 20; tick++) {
+                        level.tickNonPassenger(target);
+                        total += net.minecraft.util.Mth.wrapDegrees(target.getYRot() - yaw);
+                        yaw = target.getYRot();
+                        check(Math.abs(Math.abs(total) - 13.5F * tick) < 0.01, "Shock turn at tick " + tick);
+                    }
+                    check(target.distanceToSqr(center.add(4, 0, 0)) < 0.001, "Shock moved target");
+                    check(target.getEffect(net.minecraft.world.effect.MobEffects.SLOWNESS).getAmplifier() == 0,
+                            "Shock movement lock outlasted turn");
+                }
             }
             if (distance == 10) {
                 for (int tick = 1; tick <= 60; tick++) {
                     target.baseTick();
-                    check(target.getHealth() == 200 - tick / 20, "Fragment tick " + tick);
+                    check(target.getHealth() == 200 - damage - tick / 20, "Fragment tick " + tick);
                 }
             }
             target.discard();

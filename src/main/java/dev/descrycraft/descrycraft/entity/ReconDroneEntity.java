@@ -85,6 +85,7 @@ import java.util.UUID;
  * </ul>
  */
 public class ReconDroneEntity extends Entity {
+    public final ComputeSession compute = new ComputeSession();
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -586,6 +587,12 @@ public class ReconDroneEntity extends Entity {
     private static final EntityDataAccessor<Boolean> LURING =
             SynchedEntityData.defineId(ReconDroneEntity.class, EntityDataSerializers.BOOLEAN);
     private @Nullable ScopeOrder order;
+    private @Nullable RackFlight rackFlight;
+
+    public boolean planRackFlight(ServerLevel level, Vec3 point) {
+        rackFlight = RackFlight.plan(level, this, point);
+        return rackFlight != null;
+    }
 
     public final Swarm swarm = new Swarm(this);
 
@@ -931,6 +938,8 @@ public class ReconDroneEntity extends Entity {
     }
 
     public void setPilotId(int id) {
+        if (id >= 0) rackFlight = null;
+        if (id != getPilotId()) compute.reset();
         if (id >= 0) stopOrder();
         if (id < 0) {
             entityData.set(THROTTLE, 0);
@@ -1140,7 +1149,7 @@ public class ReconDroneEntity extends Entity {
     }
 
     public boolean hasBattery() {
-        return !this.getBattery().isEmpty();
+        return batteryCharge() > 0;
     }
 
     /** {@return charge left in the fitted pack, or zero when there is none} */
@@ -1176,7 +1185,7 @@ public class ReconDroneEntity extends Entity {
      */
     private void tickBattery() {
         ItemStack battery = this.getBattery();
-        if (battery.isEmpty()) {
+        if (!hasBattery()) {
             this.batteryTimer = 0;
             return;
         }
@@ -1192,7 +1201,7 @@ public class ReconDroneEntity extends Entity {
         // （超时、撞上目标、撞上地形三条路都走它），机体本来就会被炸掉，
         // 再排一次回收只会和损毁抢同一次收尾。电量耗尽的前提只是"别在半途把机体拽走"，
         // 那件事由 beginRecall 拒绝冲刺中的机体来保证，不需要挂起。
-        if (drained.isEmpty() && !this.isCharging()) {
+        if (!hasBattery() && !this.isCharging()) {
             ejectPassengers();
             this.beginRecall();
         }
@@ -1697,6 +1706,7 @@ public class ReconDroneEntity extends Entity {
     public boolean dispatch(ServerPlayer owner, BlockPos block, int action) {
         var request = new ScopeOrder(block.immutable(), action, owner.level().getGameTime() + 1200);
         if (!request.available(this, owner)) return false;
+        rackFlight = null;
         setFollowing(false);
         thrown = false;
         order = request;
@@ -1745,6 +1755,7 @@ public class ReconDroneEntity extends Entity {
 
         // 电量表一直在走，冲刺期间也走 —— 冲刺只是把"耗尽之后怎么办"往后推，不是把表停了。
         this.tickBattery();
+        if (compute.tick(serverLevel, this, pilot)) return;
         // 回收优先于其他一切：机体正在被收回去，这一 tick 它哪儿也不去。
         if (this.tickRecall()) {
             return;
@@ -1763,6 +1774,10 @@ public class ReconDroneEntity extends Entity {
             return;
         }
 
+        if (rackFlight != null) {
+            if (!rackFlight.tick(serverLevel, this)) rackFlight = null;
+            return;
+        }
         if (order != null && (isVehicle() || swarm.leader() != this)) stopOrder();
         boolean wing = swarm.fly();
         if (pilot != null && jet() && !wing) {

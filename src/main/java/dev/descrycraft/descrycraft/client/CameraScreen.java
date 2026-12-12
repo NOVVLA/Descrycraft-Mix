@@ -42,6 +42,8 @@ public final class CameraScreen extends Screen {
         if (data.append()) {
             if (mc.gui.screen() instanceof CameraScreen screen && screen.plate == null
                     && screen.album.pos().equals(data.pos()) && screen.album.facing() == data.facing()) {
+                // Empty incremental frame: the camera lost power.
+                if (data.frames().isEmpty()) { screen.onClose(); return; }
                 var frames = new ArrayList<>(screen.album.frames());
                 frames.addAll(data.frames());
                 int dropped = Math.max(0, frames.size() - Photograph.CAPACITY);

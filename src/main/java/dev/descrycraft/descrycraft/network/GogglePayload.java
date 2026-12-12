@@ -70,7 +70,10 @@ public record GogglePayload(Identifier dimension, int id, BlockPos center, boole
     }
 
     public static boolean worn(Player player) {
-        return player != null && player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.FLIGHT_GOGGLES.get());
+        if (player == null) return false;
+        var helmet = player.getItemBySlot(EquipmentSlot.HEAD);
+        return helmet.is(ModItems.FLIGHT_GOGGLES.get()) && (!dev.descrycraft.descrycraft.power.Power.enabled()
+                || dev.descrycraft.descrycraft.power.Power.stored(helmet) > 0);
     }
 
     public static final Type<GogglePayload> TYPE =

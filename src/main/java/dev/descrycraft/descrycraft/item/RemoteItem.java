@@ -2,6 +2,7 @@ package dev.descrycraft.descrycraft.item;
 
 import dev.descrycraft.descrycraft.entity.ReconDroneEntity;
 import dev.descrycraft.descrycraft.block.LaunchBox;
+import dev.descrycraft.descrycraft.power.Power;
 import dev.descrycraft.descrycraft.network.FleetPayload;
 import java.util.Comparator;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,6 +21,12 @@ public final class RemoteItem extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer owner && !player.isSpectator()) {
+            if (Power.enabled()) {
+                var stack = player.getItemInHand(hand);
+                int energy = Power.stored(stack);
+                if (energy < 50) { Power.warn(player); return InteractionResult.FAIL; }
+                Power.set(stack, energy - 50);
+            }
             open(owner);
             player.getCooldowns().addCooldown(player.getItemInHand(hand), 10);
         }

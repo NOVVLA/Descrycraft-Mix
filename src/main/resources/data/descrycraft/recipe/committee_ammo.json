@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    " C ",
+    " N "
+  ],
+  "key": {
+    "G": "minecraft:glowstone_dust",
+    "C": "minecraft:copper_ingot",
+    "N": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "descrycraft:committee_ammo",
+    "count": 6
+  }
+}

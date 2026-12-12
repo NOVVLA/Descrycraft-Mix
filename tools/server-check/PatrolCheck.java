@@ -1,0 +1,41 @@
+package dev.descrycraft.descrycraft.server;
+
+import dev.descrycraft.descrycraft.block.LivensRack;
+import dev.descrycraft.descrycraft.registry.ModBlocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+public final class PatrolCheck {
+    public static Vec3 hit(ServerPlayer player, LivensRack rack) {
+        var level = player.level();
+        var switchPos = rack.getBlockPos().west();
+        var wall = BlockPos.containing(player.getEyePosition()).south(3);
+        var flash = wall.north();
+        float yaw = player.getYHeadRot(), pitch = player.getXRot();
+        var velocity = player.getDeltaMovement();
+        try {
+            player.setYHeadRot(0);
+            player.setXRot(0);
+            player.setDeltaMovement(Vec3.ZERO);
+            level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
+            var interrupted = PatrolEvents.start(player, true);
+            level.removeBlock(switchPos, false);
+            if (interrupted.step(player) != null || !rack.loaded() || !level.isEmptyBlock(flash))
+                throw new AssertionError("Livens: signal lost before hit");
+            level.setBlockAndUpdate(switchPos, Blocks.REDSTONE_BLOCK.defaultBlockState());
+            var shot = PatrolEvents.start(player, true);
+            if (shot.step(player) != null || rack.loaded() || !level.getBlockState(flash).is(ModBlocks.FLASH.get())
+                    || !level.getBlockState(wall).is(Blocks.STONE))
+                throw new AssertionError("Livens: powered impact");
+            return player.getEyePosition().add(0,0,2.5);
+        } finally {
+            level.removeBlock(flash, false);
+            level.removeBlock(wall, false);
+            player.setYHeadRot(yaw);
+            player.setXRot(pitch);
+            player.setDeltaMovement(velocity);
+        }
+    }
+}

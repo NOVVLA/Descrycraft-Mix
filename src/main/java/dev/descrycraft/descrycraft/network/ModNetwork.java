@@ -43,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public final class ModNetwork {
-    public static final String VERSION = "11";
+    public static final String VERSION = "13";
 
     private ModNetwork() {
     }
@@ -76,6 +76,8 @@ public final class ModNetwork {
             registrar.playToClient(DroneScanPayload.TYPE, DroneScanPayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(CameraAlbum.TYPE, CameraAlbum.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(ScopePayload.TYPE, ScopePayload.STREAM_CODEC, ModNetwork::ignore);
+            registrar.playToClient(ModelView.TYPE, ModelView.STREAM_CODEC, ModNetwork::ignore);
+            registrar.playToClient(RackStatus.TYPE, RackStatus.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(GogglePayload.TYPE, GogglePayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(FleetPayload.TYPE, FleetPayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(FitProgress.TYPE, FitProgress.STREAM_CODEC, ModNetwork::ignore);
@@ -173,6 +175,8 @@ public final class ModNetwork {
         ServerLevel level = player.level();
 
         switch (payload.action()) {
+            case DroneActionPayload.ACTION_PATROL, DroneActionPayload.ACTION_RELOAD ->
+                    dev.descrycraft.descrycraft.item.PatrolItem.action(player, payload.action() == DroneActionPayload.ACTION_RELOAD);
             case DroneActionPayload.ACTION_ENTER -> {
                 ReconDroneEntity drone = ReconDroneEntity.findLinkable(level, player, payload.droneId());
                 if (drone == null) {
@@ -214,6 +218,10 @@ public final class ModNetwork {
             case DroneActionPayload.ACTION_INTERACT -> interact(level, player, payload.droneId());
             case DroneActionPayload.ACTION_CHARGE -> charge(level, player, payload.droneId());
             case DroneActionPayload.ACTION_DETONATE -> detonate(level, player, payload.droneId());
+            case DroneActionPayload.ACTION_MODEL -> {
+                var drone = piloted(level, player, payload.droneId());
+                if (drone != null) drone.compute.toggle(player, drone);
+            }
             case DroneActionPayload.ACTION_FOLLOW -> toggleFollow(level, player);
             default -> {
             }
@@ -389,6 +397,8 @@ public final class ModNetwork {
         if (drone.hasModule(DroneModules.GAUSSIAN)) {
             drone.survey.setLens(Byte.toUnsignedInt(payload.verticalFov()), Byte.toUnsignedInt(payload.aspect64()) / 64.0);
         }
+        if (drone.hasModule(DroneModules.MODEL))
+            drone.compute.lens(Byte.toUnsignedInt(payload.verticalFov()), Byte.toUnsignedInt(payload.aspect64()) / 64.0);
 
         if (drone.jet()) {
             drone.steerJet(payload.yRot(), payload.xRot(), payload.throttleInput());
@@ -476,7 +486,7 @@ public final class ModNetwork {
 
     private static void throwOne(ServerLevel level, ServerPlayer player) {
         if (ReconDroneEntity.atDeploymentLimit(player)) {
-            player.sendOverlayMessage(Component.translatable("message.descrycraft.limit"));
+            player.sendOverlayMessage(Component.translatable("message.descrycraft.limit", ReconDroneEntity.MAX_DEPLOYED));
             return;
         }
         Inventory inventory = player.getInventory();

@@ -5,6 +5,7 @@ import dev.descrycraft.descrycraft.Descrycraft;
 import dev.descrycraft.descrycraft.item.BatteryItem;
 import dev.descrycraft.descrycraft.item.PeriscopeItem;
 import dev.descrycraft.descrycraft.item.RemoteItem;
+import dev.descrycraft.descrycraft.item.PatrolItem;
 import dev.descrycraft.descrycraft.item.DroneModuleItem;
 import dev.descrycraft.descrycraft.item.DroneModules;
 import dev.descrycraft.descrycraft.item.ReconDroneItem;
@@ -16,6 +17,14 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Descrycraft.MOD_ID);
+    public static final DeferredItem<BlockItem> LIVENS = ITEMS.registerSimpleBlockItem("livens_rack", ModBlocks.LIVENS);
+    public static final DeferredItem<PatrolItem> PATROL = ITEMS.registerItem("patrol_rifle", PatrolItem::new,
+            () -> new Item.Properties().stacksTo(1));
+    public static final DeferredItem<Item> AMMO = ITEMS.registerSimpleItem("committee_ammo");
+
+    public static final DeferredItem<BlockItem> SERVER = ITEMS.registerSimpleBlockItem("server", ModBlocks.SERVER);
+    public static final DeferredItem<DroneModuleItem> COMPUTE_MODULE = ITEMS.registerItem("compute_module",
+            p -> new DroneModuleItem(p, DroneModules.COMPUTE, 0), () -> new Item.Properties().stacksTo(1));
 
     public static final DeferredItem<CopperCameraItem> COPPER_CAMERA = ITEMS.registerItem("copper_camera",
             p -> new CopperCameraItem(ModBlocks.COPPER_CAMERA.get(), p), () -> new Item.Properties().stacksTo(1).useBlockDescriptionPrefix());

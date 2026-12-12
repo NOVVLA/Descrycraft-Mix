@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GRG",
+    "QCQ",
+    "GRG"
+  ],
+  "key": {
+    "G": "minecraft:gold_nugget",
+    "R": "minecraft:redstone",
+    "Q": "minecraft:quartz",
+    "C": "minecraft:comparator"
+  },
+  "result": {
+    "id": "descrycraft:compute_module",
+    "count": 1
+  }
+}

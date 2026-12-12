@@ -352,6 +352,8 @@ public final class DroneController {
     }
 
     public static void link(int droneId) {
+        KeyMappings.TAPS.cancel();
+        ModelOverlay.clear();
         TERRAIN.arm(Minecraft.getInstance().player);
         pendingLink = droneId;
         pendingTicks = 100;
@@ -399,6 +401,8 @@ public final class DroneController {
     }
 
     public static void unlink() {
+        KeyMappings.TAPS.cancel();
+        ModelOverlay.clear();
         pendingLink = -1;
         Minecraft minecraft = Minecraft.getInstance();
         if (isLinked() && linkLoss > 0.72D && minecraft.level != null) {
@@ -885,12 +889,18 @@ public final class DroneController {
         }
         // 滚筒（ROLL）的点击计数不在这里消费：它由 updateRoller 自己 drain，因为"点按"与
         // "按住"两种模式必须由同一处判断。这里多消费一次会让那边永远读不到点按。
-        while (KeyMappings.DETONATE.consumeClick()) {
-            // 手动引爆。是否真的能炸由服务端说了算 - 这里只负责把意图送过去。
-            if (isLinked() && minecraft.gui.screen() == null) {
-                ClientPacketDistributor.sendToServer(
-                        new DroneActionPayload(DroneActionPayload.ACTION_DETONATE, getLinkedId()));
-            }
+        drain(KeyMappings.DETONATE);
+        if (!isLinked() || minecraft.gui.screen() != null
+                || !(minecraft.getCameraEntity() instanceof ReconDroneEntity drone)
+                || drone.getId() != getLinkedId() || drone.isDetonated() || drone.isCharging()
+                || drone.isVehicle() || drone.isRecalling() || !drone.hasBattery()) {
+            KeyMappings.TAPS.cancel();
+        } else {
+            var action = KeyMappings.TAPS.poll(System.nanoTime() / 1_000_000);
+            if (action == FlightTap.Action.TRIPLE && drone.isAttackDrone())
+                ClientPacketDistributor.sendToServer(new DroneActionPayload(DroneActionPayload.ACTION_DETONATE, getLinkedId()));
+            if (action == FlightTap.Action.SINGLE && drone.hasModule(dev.descrycraft.descrycraft.item.DroneModules.MODEL))
+                ClientPacketDistributor.sendToServer(new DroneActionPayload(DroneActionPayload.ACTION_MODEL, getLinkedId()));
         }
         while (KeyMappings.FOLLOW.consumeClick()) {
             // 跟随开关不需要连线，也不需要知道无人机在哪一架 —— 服务端自己找放飞者名下的那架。

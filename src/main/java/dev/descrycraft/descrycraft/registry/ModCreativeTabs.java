@@ -20,6 +20,8 @@ public final class ModCreativeTabs {
                         // Bench first, then parts, then what they build, then what plugs into it:
                         // the tab reads top to bottom as the order you actually need things in.
                         output.accept(ModItems.MODULE_WORKBENCH.get());
+                        output.accept(ModItems.SERVER.get());
+                        output.accept(ModItems.COMPUTE_MODULE.get());
                         output.accept(ModItems.DRONE_CHASSIS.get());
                         output.accept(ModItems.DRONE_PROPELLER.get());
                         output.accept(ModItems.RECON_DRONE.get());
@@ -42,6 +44,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.COPPER_CAMERA.get());
                         output.accept(ModItems.FIELD_CAMERA.get());
                         output.accept(ModItems.LAUNCH_BOX.get());
+                        output.accept(ModItems.LIVENS.get());
+                        output.accept(ModItems.PATROL.get());
+                        output.accept(ModItems.AMMO.get());
                         output.accept(ModItems.SURVEY.get());
                         output.accept(ModItems.GAUSSIAN_MODULE.get());
                         output.accept(ModItems.LURE_MODULE.get());

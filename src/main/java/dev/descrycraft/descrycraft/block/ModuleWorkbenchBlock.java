@@ -19,10 +19,19 @@ import net.minecraft.world.phys.BlockHitResult;
  * "try the block itself". So the screen opens whether the player is holding a module, holding a
  * drone, or holding nothing at all - which is what a bench should do.
  */
-public class ModuleWorkbenchBlock extends Block {
+public class ModuleWorkbenchBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
+    @Override public dev.descrycraft.descrycraft.power.PoweredBlock newBlockEntity(BlockPos pos, BlockState state) {
+        return new dev.descrycraft.descrycraft.power.PoweredBlock(pos, state);
+    }
+    private final boolean server;
 
     public ModuleWorkbenchBlock(Properties properties) {
+        this(properties, false);
+    }
+
+    public ModuleWorkbenchBlock(Properties properties, boolean server) {
         super(properties);
+        this.server = server;
     }
 
     @Override
@@ -31,8 +40,8 @@ public class ModuleWorkbenchBlock extends Block {
         if (!level.isClientSide()) {
             player.openMenu(new SimpleMenuProvider(
                     (id, inventory, owner) -> new ModuleWorkbenchMenu(id, inventory,
-                            net.minecraft.world.inventory.ContainerLevelAccess.create(level, pos)),
-                    Component.translatable("container.descrycraft.module_workbench")));
+                            net.minecraft.world.inventory.ContainerLevelAccess.create(level, pos), server),
+                    Component.translatable(server ? "block.descrycraft.server" : "container.descrycraft.module_workbench")));
         }
         return InteractionResult.SUCCESS;
     }

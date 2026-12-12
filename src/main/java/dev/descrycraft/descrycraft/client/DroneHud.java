@@ -202,6 +202,7 @@ public final class DroneHud {
         drawChargeStreaks(graphics, width, height, millis, DroneController.chargeEffectIntensity());
         drawFrame(graphics, width, height, millis);
         drawReticle(graphics, width, height);
+        ModelOverlay.render(graphics, minecraft, drone, millis);
         if (drone.isRecalling()) {
             drawRecallBar(graphics, minecraft.font, width, height, drone.recallProgress());
         }
@@ -743,7 +744,7 @@ public final class DroneHud {
         hints.add(new Hint("[" + key(KeyMappings.RECALL) + "] " + translate("hud.descrycraft.recall"), TEXT_DIM));
         if (chargeKeys != null) {
             hints.add(new Hint("[" + chargeKeys + "] " + translate("hud.descrycraft.charge"), HURT));
-            hints.add(new Hint("[" + key(KeyMappings.DETONATE) + "] "
+            hints.add(new Hint("[" + key(KeyMappings.DETONATE) + " ×3] "
                     + translate("hud.descrycraft.detonate"), HURT));
         }
         if (hasGimbal) {

@@ -50,6 +50,8 @@ public final class Descrycraft {
         ModMenus.MENUS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
         modBus.addListener(FieldCamera::register);
+        modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST,
+                dev.descrycraft.descrycraft.power.Power::register);
         NeoForge.EVENT_BUS.addListener(FieldCamera::experience);
         modBus.addListener(ModNetwork::register);
         NeoForge.EVENT_BUS.addListener(ModCommands::register);
@@ -82,5 +84,6 @@ public final class Descrycraft {
             return;
         }
         ReconDroneEntity.applyConfig();
+        dev.descrycraft.descrycraft.power.Power.mode = DescrycraftConfig.COMMON.energyMode.get();
     }
 }

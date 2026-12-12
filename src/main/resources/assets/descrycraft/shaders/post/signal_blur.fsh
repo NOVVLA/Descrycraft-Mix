@@ -98,6 +98,10 @@ void main() {
     float z = Lens.x * Lens.y / mix(Lens.x, Lens.y, depth);
     float distanceToLens = z * length(vec3((texCoord * 2.0 - 1.0) * Lens.zw, 1.0));
     float luminance = dot(fragColor.rgb, vec3(0.299, 0.587, 0.114));
-    float gray = 0.16 + 0.045 * floor(clamp(luminance, 0.0, 0.999) * 3.0);
-    fragColor.rgb = mix(fragColor.rgb, vec3(gray), smoothstep(3.0, 4.0, distanceToLens));
+    // Soften the boundaries of the gray bands without restoring distant texture detail.
+    float l = clamp(luminance, 0.0, 1.0);
+    float bands = (smoothstep(0.12, 0.22, l) + smoothstep(0.31, 0.41, l)
+                 + smoothstep(0.51, 0.61, l) + smoothstep(0.72, 0.82, l)) * 0.25;
+    float gray = 0.14 + 0.23 * mix(l, bands, smoothstep(5.0, 12.0, distanceToLens));
+    fragColor.rgb = mix(fragColor.rgb, vec3(gray), smoothstep(3.0, 6.0, distanceToLens));
 }

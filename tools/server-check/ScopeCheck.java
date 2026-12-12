@@ -50,6 +50,7 @@ public final class ScopeCheck {
             player.setPos(8.5, 150, 4.5);
             player.setXRot(0);
             player.setYRot(0);
+            player.setYHeadRot(0);
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.PERISCOPE.get()));
         }
     }
@@ -78,7 +79,9 @@ public final class ScopeCheck {
         b.player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.FLIGHT_GOGGLES.get()));
         ScopeMarks.mark(a.player, false);
         ScopeMarks.broadcast(level, viewers);
-        check(a.last.points().isEmpty() && b.last.points().size() == 1, "Goggle filtering");
+        check(a.last.points().isEmpty() && b.last.points().size() == 1,
+                "Goggle filtering: observer=" + a.last.points().size() + ", viewer=" + b.last.points().size()
+                + ", view=" + a.player.getViewVector(1) + ", lens=" + top);
         int id = b.last.points().getFirst().id();
         check(target.equals(ScopeMarks.waypoint(b.player, id)) && ScopeMarks.waypoint(a.player, id) == null,
                 "Shared waypoint or authorization");

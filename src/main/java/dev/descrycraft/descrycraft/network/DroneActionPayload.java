@@ -32,6 +32,9 @@ public record DroneActionPayload(int action, int droneId, int markId) implements
     public static final int ACTION_SCOUT = 11;
     public static final int ACTION_LURE = 12;
     public static final int ACTION_IMPACT = 13;
+    public static final int ACTION_MODEL = 14;
+    public static final int ACTION_PATROL = 15;
+    public static final int ACTION_RELOAD = 16;
 
     public static final CustomPacketPayload.Type<DroneActionPayload> TYPE =
             new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(Descrycraft.MOD_ID, "drone_action"));

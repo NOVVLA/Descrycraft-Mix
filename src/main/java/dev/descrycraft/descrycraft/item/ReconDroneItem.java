@@ -84,7 +84,7 @@ public class ReconDroneItem extends Item {
         if (!level.isClientSide()) {
             if (ReconDroneEntity.atDeploymentLimit(player)) {
                 player.sendOverlayMessage(
-                        net.minecraft.network.chat.Component.translatable("message.descrycraft.limit"));
+                        net.minecraft.network.chat.Component.translatable("message.descrycraft.limit", ReconDroneEntity.MAX_DEPLOYED));
                 return InteractionResult.FAIL;
             }
             ReconDroneEntity drone = (DroneModules.attackHull(context.getItemInHand())
@@ -131,7 +131,7 @@ public class ReconDroneItem extends Item {
         if (!level.isClientSide()) {
             if (ReconDroneEntity.atDeploymentLimit(player)) {
                 player.sendOverlayMessage(
-                        net.minecraft.network.chat.Component.translatable("message.descrycraft.limit"));
+                        net.minecraft.network.chat.Component.translatable("message.descrycraft.limit", ReconDroneEntity.MAX_DEPLOYED));
                 return InteractionResult.FAIL;
             }
             ReconDroneEntity.throwFrom(level, player, stack);
@@ -213,6 +213,7 @@ public class ReconDroneItem extends Item {
         builder.accept(role.withStyle(ChatFormatting.GRAY));
 
         int mask = DroneModules.of(stack);
+        if (DroneModules.programmable(stack)) builder.accept(DroneModules.modelName(stack));
         int active = DroneModules.activeOf(stack);
         if (DroneModules.has(mask, DroneModules.JET)) {
             builder.accept(Component.translatable("tooltip.descrycraft.jet",

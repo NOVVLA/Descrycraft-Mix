@@ -54,13 +54,18 @@ public final class KeyMappings {
             SDLScancode.SDL_SCANCODE_C,
             CATEGORY);
 
-    /** Blows the warhead where the drone is standing. Only meaningful while piloting. */
+    static final FlightTap TAPS = new FlightTap();
     public static final KeyMapping DETONATE = new KeyMapping(
             "key.descrycraft.detonate",
             KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYBOARD,
             SDLScancode.SDL_SCANCODE_X,
-            CATEGORY);
+            CATEGORY) {
+        @Override public void setDown(boolean down) {
+            super.setDown(down);
+            TAPS.key(down, System.nanoTime() / 1_000_000);
+        }
+    };
 
     /**
      * 切换跟随。

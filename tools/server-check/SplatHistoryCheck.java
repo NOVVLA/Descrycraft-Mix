@@ -25,6 +25,11 @@ public final class SplatHistoryCheck {
             history.update(List.of(weak, front, front, side), i * 5);
             int expected = i < 3 ? 0 : i < 11 ? 1 : 2;
             if (resolved(history, i * 5) != expected) throw new AssertionError("Wrong exposure at " + i);
+            if (i == 3) history.visit(patch -> {
+                if (patch.formed() && (patch.dotAlpha(0) >= patch.dotAlpha(5)
+                        || patch.faceAlpha(15) != 0 || patch.faceAlpha(20) != 0.5F || patch.faceAlpha(25) != 1))
+                    throw new AssertionError("Contour did not fade in");
+            });
         }
         if (resolved(history, 55 + 3599) != 2 || resolved(history, 55 + 3600) != 0 || !history.empty())
             throw new AssertionError("Contour lifetime");

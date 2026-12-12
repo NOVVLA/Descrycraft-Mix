@@ -24,6 +24,10 @@ public final class ModMenus {
             MENUS.register("module_workbench",
                     () -> new MenuType<>(ModuleWorkbenchMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<ModuleWorkbenchMenu>> SERVER =
+            MENUS.register("server", () -> new MenuType<>((id, inv) -> new ModuleWorkbenchMenu(id, inv,
+                    net.minecraft.world.inventory.ContainerLevelAccess.NULL, true), FeatureFlags.DEFAULT_FLAGS));
+
     private ModMenus() {
     }
 }

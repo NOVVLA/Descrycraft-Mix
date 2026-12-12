@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,loaded=true": {
+      "model": "descrycraft:block/livens_loaded",
+      "y": 0
+    },
+    "facing=north,loaded=false": {
+      "model": "descrycraft:block/livens_rack",
+      "y": 0
+    },
+    "facing=east,loaded=true": {
+      "model": "descrycraft:block/livens_loaded",
+      "y": 90
+    },
+    "facing=east,loaded=false": {
+      "model": "descrycraft:block/livens_rack",
+      "y": 90
+    },
+    "facing=south,loaded=true": {
+      "model": "descrycraft:block/livens_loaded",
+      "y": 180
+    },
+    "facing=south,loaded=false": {
+      "model": "descrycraft:block/livens_rack",
+      "y": 180
+    },
+    "facing=west,loaded=true": {
+      "model": "descrycraft:block/livens_loaded",
+      "y": 270
+    },
+    "facing=west,loaded=false": {
+      "model": "descrycraft:block/livens_rack",
+      "y": 270
+    }
+  }
+}

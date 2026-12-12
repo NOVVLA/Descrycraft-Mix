@@ -75,18 +75,21 @@ final class SplatOverlay {
         var mid = project(center);
         if (mid == null || mid.x < -mid.scale || mid.x > view.width() + mid.scale
                 || mid.y < -mid.scale || mid.y > view.height() + mid.scale) return;
-        float alpha = patch.opacity(tick);
+        // Let nearby geometry show through, even when a whole face fills the lens.
+        float proximity = Math.clamp((float) ((view.focal() / mid.scale - 1.5) / 4), 0F, 1F);
+        float surface = 0.24F + 0.76F * proximity;
+        float alpha = patch.dotAlpha(tick) * (hit.living() ? 1 : surface);
         int tint = hit.living() ? 0xFF9861 : switch (Direction.from3DDataValue(hit.normal()).getAxis()) {
             case Y -> 0x70F9CD;
             case X -> 0xA99AFF;
             case Z -> 0x54C8FF;
         };
-        if (patch.formed()) contour(patch, center, alpha, tint);
+        if (patch.formed()) contour(patch, center, patch.faceAlpha(tick) * surface, tint);
         for (Vec3 point : patch.points) {
             Point p = project(point);
             if (p == null || p.x < -5 || p.x > view.width() + 5 || p.y < -5 || p.y > view.height() + 5) continue;
-            float r = Math.clamp(p.scale * 0.11F, 1.4F, hit.living() ? 5F : 3.25F);
-            int color = ((int) (alpha * (hit.living() ? 245 : 204)) << 24) | tint;
+            float r = Math.clamp(p.scale * 0.10F, 1.35F, hit.living() ? 4.5F : 2.6F);
+            int color = ((int) (alpha * (hit.living() ? 220 : 144)) << 24) | tint;
             quads.add(new Quad(new Point(p.x-r,p.y-r,0), new Point(p.x-r,p.y+r,0),
                     new Point(p.x+r,p.y+r,0), new Point(p.x+r,p.y-r,0), color, true));
         }
@@ -115,8 +118,8 @@ final class SplatOverlay {
         Point c = project(origin.add(u.scale(right)).add(v.scale(bottom)));
         Point d = project(origin.add(u.scale(right)).add(v.scale(top)));
         if (a == null || b == null || c == null || d == null) return;
-        quads.add(new Quad(a,b,c,d, (int) (alpha * 59) << 24 | tint, false));
-        int edge = (int) (alpha * 180) << 24 | tint;
+        quads.add(new Quad(a,b,c,d, (int) (alpha * 31) << 24 | tint, false));
+        int edge = (int) (alpha * 132) << 24 | tint;
         line(a,b,edge);
         line(b,c,edge);
         line(c,d,edge);

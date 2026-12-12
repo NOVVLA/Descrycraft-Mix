@@ -29,7 +29,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-public final class LaunchBox extends BlockEntity {
+public final class LaunchBox extends dev.descrycraft.descrycraft.power.PoweredBlock {
     private final NonNullList<ItemStack> slots = NonNullList.withSize(4, ItemStack.EMPTY);
     private UUID owner;
     private UUID group = UUID.randomUUID();
@@ -185,8 +185,13 @@ public final class LaunchBox extends BlockEntity {
             drone.loadJet(stack);
             drone.loadSurvey(stack);
             if (!place(server, drone, exit, player.getYRot())) return launched;
+            if (!box.ready(200)) {
+                dev.descrycraft.descrycraft.power.Power.warn(player);
+                return launched;
+            }
             drone.swarm.join(group, server.getGameTime());
             if (!server.addFreshEntity(drone)) return launched;
+            box.spend(200);
             box.slots.set(i, ItemStack.EMPTY);
             box.setChanged();
             launched++;

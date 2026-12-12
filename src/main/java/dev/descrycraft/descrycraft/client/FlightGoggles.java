@@ -27,7 +27,7 @@ final class FlightGoggles {
     private static int clock;
 
     private record Echo(Vec3 point, int time) {}
-    private record Pixel(int x, int y) {}
+    record Pixel(int x, int y) {}
     private static final class Feed {
         GogglePayload latest;
         int received;

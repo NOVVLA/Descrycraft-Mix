@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "  T",
+    " II",
+    "W  "
+  ],
+  "key": {
+    "T": "minecraft:spyglass",
+    "I": "minecraft:iron_ingot",
+    "W": "minecraft:spruce_planks"
+  },
+  "result": {
+    "id": "descrycraft:patrol_rifle",
+    "count": 1
+  }
+}

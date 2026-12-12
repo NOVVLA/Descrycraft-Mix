@@ -1,6 +1,7 @@
 package dev.descrycraft.descrycraft.item;
 
 import dev.descrycraft.descrycraft.registry.ModDataComponents;
+import dev.descrycraft.descrycraft.power.Power;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -60,6 +61,11 @@ public class BatteryItem extends Item {
      * instead of sitting in it looking usable.
      */
     public ItemStack drainedBy(ItemStack stack, int amount) {
+        if (Power.enabled()) {
+            ItemStack spent = stack.copyWithCount(1);
+            Power.set(spent, Power.stored(stack) - amount * 1000);
+            return spent;
+        }
         int left = this.chargeOf(stack) - amount;
         if (left <= 0) {
             return ItemStack.EMPTY;
