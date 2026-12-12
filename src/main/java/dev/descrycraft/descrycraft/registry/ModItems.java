@@ -47,6 +47,9 @@ public final class ModItems {
             ITEMS.registerItem("smoke", properties -> new DroneModuleItem(properties,
                     DroneModules.SMOKE, 0), () -> new Item.Properties().stacksTo(16));
 
+    public static final DeferredItem<Item> FLIGHT_GOGGLES = ITEMS.registerSimpleItem("flight_goggles",
+            () -> new Item.Properties().stacksTo(1).equippable(net.minecraft.world.entity.EquipmentSlot.HEAD));
+
     public static final DeferredItem<RemoteItem> REMOTE = ITEMS.registerItem("remote", RemoteItem::new,
             () -> new Item.Properties().stacksTo(1));
     public static final DeferredItem<DroneModuleItem> SLING = ITEMS.registerItem("sling",

@@ -57,6 +57,7 @@ public final class DescrycraftConfig {
         public final ModConfigSpec.DoubleValue moduleReconBoost;
 
         public final ModConfigSpec.IntValue batteryDrainTicks;
+        public final ModConfigSpec.IntValue batteryDrainRate;
         public final ModConfigSpec.IntValue batteryRecallTicks;
 
         public final ModConfigSpec.DoubleValue scanRange;
@@ -172,9 +173,11 @@ public final class DescrycraftConfig {
 
             builder.comment("电池：耗电速度与回收时长").push("battery");
             batteryDrainTicks = builder
-                    .comment("每多少刻消耗一格电量。600 刻 = 30 秒，"
-                            + "也就是铜电池（25 格）撑 12.5 分钟、石墨电池（100 格）撑 50 分钟")
+                    .comment("基础耗电间隔，实际刻数为此值除以 drainRate。"
+                            + "默认铜电池 2.5 分钟，石墨电池 10 分钟")
                     .defineInRange("drainTicks", 600, 20, 24000);
+            batteryDrainRate = builder.comment("耗电倍率。设为 1 可恢复旧版续航。")
+                    .defineInRange("drainRate", 5, 1, 20);
             batteryRecallTicks = builder
                     .comment("回收要多少刻。60 刻 = 3 秒")
                     .defineInRange("recallTicks", 60, 0, 600);

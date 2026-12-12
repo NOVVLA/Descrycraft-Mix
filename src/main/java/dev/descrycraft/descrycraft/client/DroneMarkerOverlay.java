@@ -171,6 +171,10 @@ public final class DroneMarkerOverlay {
     }
 
     /** 由 {@link ClientEvents#onComputeFov} 在主视角那一次调用。 */
+    static double fov() {
+        return fovDegrees > 1 ? fovDegrees : Minecraft.getInstance().options.fov().get();
+    }
+
     public static void setFov(double degrees) {
         fovDegrees = degrees;
     }

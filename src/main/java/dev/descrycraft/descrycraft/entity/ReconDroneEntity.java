@@ -6,6 +6,7 @@ import dev.descrycraft.descrycraft.item.DroneModules;
 import dev.descrycraft.descrycraft.item.ReconDroneItem;
 import dev.descrycraft.descrycraft.network.DroneAlertPayload;
 import dev.descrycraft.descrycraft.network.DroneScanPayload;
+import dev.descrycraft.descrycraft.network.GogglePayload;
 import dev.descrycraft.descrycraft.registry.ModEntities;
 import dev.descrycraft.descrycraft.registry.ModDataComponents;
 import dev.descrycraft.descrycraft.network.ModNetwork;
@@ -117,8 +118,8 @@ public class ReconDroneEntity extends Entity {
      */
     public static final int BATTERY_FULL = BatteryItem.GRAPHITE_CAPACITY;
 
-    /** Ticks between one unit of charge and the next. Six hundred is thirty seconds. */
-    public static int BATTERY_DRAIN_TICKS = 600;
+    /** Ticks between one unit of charge and the next. At 20 TPS the default is six seconds. */
+    public static int BATTERY_DRAIN_TICKS = 120;
 
     /** How long a recall takes, in ticks. Sixty is three seconds. */
     public static int RECALL_TICKS = 60;
@@ -770,7 +771,7 @@ public class ReconDroneEntity extends Entity {
         SPEED_MODULE_SPEED = PLAYER_SPRINT_SPEED * SPEED_MODULE_MULTIPLIER;
         RECON_BOOST_MULTIPLIER = common.moduleReconBoost.get();
 
-        BATTERY_DRAIN_TICKS = common.batteryDrainTicks.get();
+        BATTERY_DRAIN_TICKS = Math.max(1, common.batteryDrainTicks.get() / common.batteryDrainRate.get());
         RECALL_TICKS = common.batteryRecallTicks.get();
 
         SCAN_RANGE = common.scanRange.get();
@@ -1772,15 +1773,25 @@ public class ReconDroneEntity extends Entity {
             this.entityData.set(DATA_MARKS, 0);
             return;
         }
-        if (tickCount % 5 == 0 && (pilot != null || wing || thrown || isFollowing() || tickCount % 40 == 0)) {
-            survey.sample(serverLevel, this);
-        }
         if (++this.scanTimer >= SCAN_INTERVAL) {
             this.scanTimer = 0;
             this.scanForTargets(serverLevel);
         }
         this.tickMarks(serverLevel);
         this.entityData.set(DATA_MARKS, this.marked.size());
+        if (tickCount % 5 == 0 && hasBattery()) {
+            ServerPlayer owner = getOwnerPlayer(serverLevel);
+            boolean feed = GogglePayload.worn(owner) && owner.level() == serverLevel && owner.isAlive()
+                    && distanceToSqr(owner) <= linkRange() * linkRange();
+            if (feed || pilot != null || wing || thrown || isFollowing() || tickCount % 40 == 0) {
+                var samples = survey.sample(serverLevel, this, feed);
+                if (feed) {
+                    PacketDistributor.sendToPlayer(owner, new GogglePayload(serverLevel.dimension().identifier(),
+                            getId(), blockPosition(), hasModule(DroneModules.SURVEY), samples,
+                            marked.keySet().stream().limit(32).toList()));
+                }
+            }
+        }
 
         // 箱子与预警走自己的节拍，和上面那套生物扫描无关：那套找的是 Entity（会动），
         // 这套找的是 BlockEntity（不动）与附近的敌对生物，两者的合理频率差着一个数量级。

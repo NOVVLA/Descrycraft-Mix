@@ -41,7 +41,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public final class ModNetwork {
-    public static final String VERSION = "7";
+    public static final String VERSION = "8";
 
     private ModNetwork() {
     }
@@ -71,6 +71,7 @@ public final class ModNetwork {
         if (FMLEnvironment.getDist() == Dist.DEDICATED_SERVER) {
             registrar.playToClient(DroneLinkPayload.TYPE, DroneLinkPayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(DroneScanPayload.TYPE, DroneScanPayload.STREAM_CODEC, ModNetwork::ignore);
+            registrar.playToClient(GogglePayload.TYPE, GogglePayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(FleetPayload.TYPE, FleetPayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(FitProgress.TYPE, FitProgress.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(SmokePayload.TYPE, SmokePayload.STREAM_CODEC, ModNetwork::ignore);

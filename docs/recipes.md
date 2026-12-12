@@ -32,7 +32,7 @@ The drone is the reference implementation of the mod: a deployable, flyable came
 
 ## Modules
 
-The Module Workbench accepts a drone in the left slot, a board in the middle slot, and outputs the finished drone to the right slot.
+Use the arrows or mouse wheel to choose a drone in your inventory. Left-click a board to fit it and right-click to remove it. The bench uses the least worn matching board first. Hover over the remote’s module strip for details.
 
 | Module | Requires | Effect |
 | --- | --- | --- |
@@ -53,11 +53,11 @@ Left click boards in the loadout screen to toggle them. Right click to remove th
 
 | Item | Charge | Flight time |
 | --- | --- | --- |
-| Copper Battery | 25% | ~12.5 minutes |
+| Copper Battery | 25% | ~2.5 minutes |
 | Graphite Electrode | — | Half of a graphite pack; recipe requires two |
-| Graphite Battery | 100% | ~50 minutes |
+| Graphite Battery | 100% | ~10 minutes |
 
-Battery consumption is one charge unit per 600 ticks (30 seconds). The pack lives on the item stack, so deploying, throwing, being destroyed, and recalling all preserve the same charge.
+Battery consumption is one charge unit per 120 ticks (6 seconds). The pack lives on the item stack, so deploying, throwing, being destroyed, and recalling all preserve the same charge.
 
 ## Crafting recipes
 

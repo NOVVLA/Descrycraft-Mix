@@ -666,6 +666,22 @@ def build_signal_module_mk2_icon() -> Canvas:
     return canvas
 
 
+def build_flight_goggles_icon() -> Canvas:
+    canvas = Canvas(16, 16)
+    frame = (29, 41, 52, 255)
+    canvas.fill(0, 6, 16, 3, frame)
+    canvas.fill(1, 5, 14, 5, frame)
+    canvas.fill(2, 4, 12, 1, (90, 111, 122, 255))
+    for x in (2, 9):
+        canvas.fill(x, 9, 5, 2, frame)
+        canvas.fill(x, 6, 5, 3, CYAN_DEEP)
+        canvas.fill(x + 1, 6, 3, 1, CYAN)
+        canvas.set(x, 7, CYAN)
+        canvas.set(x + 2, 7, (178, 255, 246, 255))
+    canvas.set(13, 5, GOLD)
+    return canvas
+
+
 def build_broadcast_module_icon() -> Canvas:
     canvas = Canvas(16, 16)
     _module_board(canvas)
@@ -955,6 +971,7 @@ def main() -> None:
     write(build_customization_module_icon(), "textures", "item", "customization_module.png")
     write(build_signal_module_mk1_icon(), "textures", "item", "signal_module_mk1.png")
     write(build_signal_module_mk2_icon(), "textures", "item", "signal_module_mk2.png")
+    write(build_flight_goggles_icon(), "textures", "item", "flight_goggles.png")
     write(build_broadcast_module_icon(), "textures", "item", "broadcast_module.png")
     write(build_jet_module_icon(), "textures", "item", "jet_module.png")
     write(build_speed_module_icon(), "textures", "item", "speed_module.png")

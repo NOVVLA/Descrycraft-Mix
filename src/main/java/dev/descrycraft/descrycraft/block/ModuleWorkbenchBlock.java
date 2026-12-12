@@ -30,7 +30,8 @@ public class ModuleWorkbenchBlock extends Block {
                                                Player player, BlockHitResult hitResult) {
         if (!level.isClientSide()) {
             player.openMenu(new SimpleMenuProvider(
-                    (id, inventory, owner) -> new ModuleWorkbenchMenu(id, inventory),
+                    (id, inventory, owner) -> new ModuleWorkbenchMenu(id, inventory,
+                            net.minecraft.world.inventory.ContainerLevelAccess.create(level, pos)),
                     Component.translatable("container.descrycraft.module_workbench")));
         }
         return InteractionResult.SUCCESS;

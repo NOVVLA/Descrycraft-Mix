@@ -72,7 +72,7 @@ Rebind under Options → Controls → Drones.
 
 ## Modules (summary)
 
-At the bench: drone in the left slot, board in the middle, assembled drone out of the right.
+Use the arrows or mouse wheel to choose a drone in your inventory. Left-click a board to fit it and right-click to remove it. The bench uses the least worn matching board first. Hover over the remote’s module strip for details.
 
 - **Optical Gimbal** — improved recon video, free look and variable magnification
 - **Recon Boost Module** — wider scan cone and range
@@ -84,11 +84,15 @@ At the bench: drone in the left slot, board in the middle, assembled drone out o
 
 Both hulls have built-in sockets. Sneak and use the drone with no battery in the other hand. Left click to toggle a board or right click to recover it. Remove Signal II before Signal I.
 
+## Flight Goggles
+
+Equip in the head slot. The left map shows the linked recon drone, or the nearest reporting scout when on foot. Elevation boards also project the last five seconds of surface hits through obstructions. Cyan dots are below eye level and amber dots are above. Marked creatures get a movement arrow and a 1.5-second trail.
+
 ## Battery
 
-- **Copper Battery** — 25% (about 12.5 minutes)
-- **Graphite Battery** — 100% (about 50 minutes)
-- Drain: 1% every 600 ticks, timed server-side
+- **Copper Battery** — 25% (about 2.5 minutes)
+- **Graphite Battery** — 100% (about 10 minutes)
+- Drain: 1% every 120 ticks, timed server-side. Set `battery.drainRate` to 1 for the original duration
 
 Charge lives on the ItemStack: it comes back with the drone on recall, and on being shot down.
 

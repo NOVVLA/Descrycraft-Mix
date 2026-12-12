@@ -154,6 +154,7 @@ public final class ClientEvents {
         DroneController.tick();
         FittingAnimation.tick();
         DroneHud.sampleFlight();
+        FlightGoggles.tick();
         // 旋翼声放在最后：它只读无人机当前的状态，谁先谁后都不影响这一帧的结果。
         DroneSounds.tick();
     }
@@ -281,7 +282,9 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onRenderGui(RenderGuiEvent.Post event) {
+        FlightGoggles.tint(event.getGuiGraphics());
         DroneHud.render(event.getGuiGraphics());
+        FlightGoggles.render(event.getGuiGraphics());
         FittingAnimation.hud(event.getGuiGraphics());
         // 顺序有意：面罩先铺，标记后压。这样预警的红边框落在面罩的青色边框之上，
         // 而箱子标记不会被仪表盘盖住 —— 两者在操控时是同时存在的。
@@ -300,6 +303,7 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         DroneMarkerOverlay.clear();
+        FlightGoggles.clear();
         DroneDetectWarning.clear();
     }
 

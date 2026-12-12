@@ -1,0 +1,212 @@
+package dev.descrycraft.descrycraft.client;
+
+import dev.descrycraft.descrycraft.entity.ReconDroneEntity;
+import dev.descrycraft.descrycraft.network.GogglePayload;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.joml.Vector3fc;
+
+/** Short lived, per-airframe scan history. No client block lookups through occluders. */
+final class FlightGoggles {
+    private static final int CYAN = 0xFF72E5D5;
+    private static final Map<Integer, Feed> feeds = new HashMap<>();
+    private static final Map<Integer, ArrayDeque<Vec3>> tracks = new HashMap<>();
+    private static ClientLevel world;
+    private static int clock;
+
+    private record Echo(Vec3 point, int time) {}
+    private record Pixel(int x, int y) {}
+    private static final class Feed {
+        GogglePayload latest;
+        int received;
+        final LinkedHashMap<Long, GogglePayload.Sample> ground = new LinkedHashMap<>();
+        final ArrayDeque<Echo> points = new ArrayDeque<>();
+
+        void update(GogglePayload next) {
+            received = clock;
+            latest = next;
+            if (!next.enhanced()) points.clear();
+            for (var sample : next.samples()) {
+                if (sample.ground()) {
+                    var p = sample.pos();
+                    long key = ((long) p.getX() << 32) ^ (p.getZ() & 0xffffffffL);
+                    ground.remove(key);
+                    ground.put(key, sample);
+                    if (ground.size() > 512) ground.pollFirstEntry();
+                }
+                if (next.enhanced() && sample.offset() >= 0) {
+                    points.addLast(new Echo(sample.point(), clock));
+                    if (points.size() > 1024) points.removeFirst();
+                }
+            }
+        }
+    }
+
+    static void clear() {
+        feeds.clear();
+        tracks.clear();
+        world = null;
+    }
+
+    static void receive(GogglePayload packet, IPayloadContext context) {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || !GogglePayload.worn(mc.player)
+                || !packet.dimension().equals(mc.level.dimension().identifier())) return;
+        if (world != mc.level) {
+            clear();
+            world = mc.level;
+        }
+        feeds.computeIfAbsent(packet.id(), k -> new Feed()).update(packet);
+    }
+
+    private static boolean visible(Feed feed) {
+        return !DroneController.isLinked() || feed.latest.id() == DroneController.getLinkedId();
+    }
+
+    static void tick() {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || mc.level != world || !GogglePayload.worn(mc.player) || !mc.player.isAlive()) {
+            clear();
+            return;
+        }
+        clock++;
+        feeds.values().removeIf(f -> clock - f.received > 15);
+        var ids = new HashSet<Integer>();
+        for (var feed : feeds.values()) {
+            while (!feed.points.isEmpty() && clock - feed.points.getFirst().time() > 100) feed.points.removeFirst();
+            if (visible(feed)) ids.addAll(feed.latest.marks());
+        }
+        tracks.keySet().retainAll(ids);
+        for (int id : ids) {
+            if (!(world.getEntity(id) instanceof LivingEntity entity) || !entity.isAlive() || entity == mc.player) {
+                tracks.remove(id);
+                continue;
+            }
+            Vec3 center = entity.getBoundingBox().getCenter();
+            var trail = tracks.computeIfAbsent(id, k -> new ArrayDeque<>());
+            if (!trail.isEmpty() && trail.getLast().distanceToSqr(center) > 16) trail.clear();
+            trail.addLast(center);
+            if (trail.size() > 31) trail.removeFirst();
+        }
+    }
+
+    private static boolean enabled(Minecraft mc) {
+        return GogglePayload.worn(mc.player) && mc.level != null && !mc.gui.hud.isHidden()
+                && mc.gui.screen() == null && mc.player.isAlive();
+    }
+
+    static void tint(GuiGraphicsExtractor g) {
+        if (enabled(Minecraft.getInstance())) g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x3D02101A);
+    }
+
+    static void render(GuiGraphicsExtractor g) {
+        var mc = Minecraft.getInstance();
+        if (!enabled(mc) || world != mc.level || feeds.isEmpty()) return;
+        if (mc.getCameraEntity() instanceof ReconDroneEntity drone && drone.isDetonated()) return;
+        Camera camera = mc.gameRenderer.mainCamera();
+        if (!camera.isInitialized()) return;
+        var view = new Projection(camera, g.guiWidth(), g.guiHeight(),
+                g.guiHeight() * 0.5 / Math.tan(Math.toRadians(DroneMarkerOverlay.fov()) * 0.5));
+        Feed focus = null;
+        double best = Double.MAX_VALUE;
+        for (var feed : feeds.values()) {
+            if (!visible(feed)) continue;
+            double distance = feed.latest.center().distSqr(mc.player.blockPosition());
+            if (distance < best) {
+                best = distance;
+                focus = feed;
+            }
+            // Project the original hit, without a second depth test from the viewer.
+            for (var echo : feed.points) {
+                Pixel p = view.project(echo.point());
+                if (p == null) continue;
+                int age = clock - echo.time();
+                int alpha = 203 - age * 3 / 2;
+                int color = echo.point().y > camera.position().y ? 0xFFD185 : 0x5DF2EA;
+                g.fill(p.x, p.y, p.x + 1, p.y + 1, alpha << 24 | color);
+            }
+        }
+        if (focus == null) return;
+        for (var trail : tracks.values()) drawTrack(g, view, trail);
+        drawMap(g, mc, focus);
+    }
+
+    private static void drawMap(GuiGraphicsExtractor g, Minecraft mc, Feed feed) {
+        int scale = g.guiWidth() >= 480 && g.guiHeight() >= 300 ? 3 : 2;
+        int radius = Math.clamp((g.guiHeight() / 2 - 72) / 2, 20, 15 * scale);
+        int x = 13 + radius, y = g.guiHeight() / 2 - radius - 10;
+        var origin = feed.latest.center();
+        g.fill(x - radius - 2, y - radius - 15, x + radius + 3, y + radius + 3, 0xDA06121B);
+        g.outline(x - radius - 2, y - radius - 15, 2 * radius + 5, 2 * radius + 18, 0xB641888B);
+        String mode = Component.translatable(feed.latest.enhanced() ? "hud.descrycraft.cloud" : "hud.descrycraft.map").getString();
+        g.text(mc.font, mc.font.plainSubstrByWidth(mode + " #" + feed.latest.id(), 2 * radius - 9), x - radius + 1, y - radius - 12, CYAN, false);
+        g.text(mc.font, "N", x + radius - 6, y - radius - 12, CYAN, false);
+        for (var tile : feed.ground.values()) {
+            int dx = tile.pos().getX() - origin.getX(), dz = tile.pos().getZ() - origin.getZ();
+            if (Math.abs(dx) >= radius / scale || Math.abs(dz) >= radius / scale) continue;
+            int tx = x + dx * scale, ty = y + dz * scale;
+            g.fill(tx, ty, tx + scale, ty + scale, 0xFF000000 | tile.rgb());
+        }
+        g.outline(x - 2, y - 2, 5, 5, 0xFFFFFFFF);
+    }
+
+    private record Projection(Camera camera, int width, int height, double focal) {
+        private static double dot(Vec3 p, Vector3fc v) {
+            return p.x * v.x() + p.y * v.y() + p.z * v.z();
+        }
+
+        Pixel project(Vec3 point) {
+            Vec3 relative = point.subtract(camera.position());
+            double depth = dot(relative, camera.forwardVector());
+            if (depth < 0.15) return null;
+            int x = (int) Math.round(width * 0.5 - dot(relative, camera.leftVector()) * focal / depth);
+            int y = (int) Math.round(height * 0.5 - dot(relative, camera.upVector()) * focal / depth);
+            return x < 0 || x >= width || y < 0 || y >= height ? null : new Pixel(x, y);
+        }
+    }
+
+    private static void drawTrack(GuiGraphicsExtractor g, Projection view, ArrayDeque<Vec3> trail) {
+        Pixel now = view.project(trail.getLast());
+        if (now == null) return;
+        int i = 0;
+        Vec3 previous = trail.getFirst();
+        for (var position : trail) {
+            if (i == trail.size() - 5) previous = position;
+            if (i++ % 2 != 0) continue;
+            Pixel p = view.project(position);
+            if (p != null) g.fill(p.x, p.y, p.x + 2, p.y + 2, (55 + i * 6) << 24 | 0x6BE9F0);
+        }
+        g.outline(now.x - 3, now.y - 3, 7, 7, CYAN);
+        if (trail.size() < 5) return;
+        Vec3 velocity = trail.getLast().subtract(previous);
+        if (velocity.lengthSqr() < 0.0004) return;
+        Pixel tip = view.project(trail.getLast().add(velocity.scale(2)));
+        if (tip == null) return;
+        double dx = tip.x - now.x, dy = tip.y - now.y, length = Math.hypot(dx, dy);
+        if (length < 2) return;
+        dx /= length;
+        dy /= length;
+        int end = (int) Math.clamp(length, 6, 28);
+        for (int n = 0; n <= end; n++) {
+            int x = now.x + (int) Math.round(dx * n), y = now.y + (int) Math.round(dy * n);
+            g.fill(x, y, x + 1, y + 1, 0xFFFFC86C);
+            if (n < end - 3) continue;
+            for (int sign : new int[]{-1, 1}) {
+                int ax = x + (int) Math.round(sign * dy * (end - n));
+                int ay = y - (int) Math.round(sign * dx * (end - n));
+                g.fill(ax, ay, ax + 1, ay + 1, 0xFFFFC86C);
+            }
+        }
+    }
+}

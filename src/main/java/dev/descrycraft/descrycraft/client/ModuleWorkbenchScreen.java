@@ -1,60 +1,106 @@
 package dev.descrycraft.descrycraft.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.descrycraft.descrycraft.item.DroneModuleItem;
+import dev.descrycraft.descrycraft.item.DroneModules;
 import dev.descrycraft.descrycraft.menu.ModuleWorkbenchMenu;
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 
-/**
- * The bench screen.
- *
- * <p>Almost everything is the base class's work: it positions the slots, draws the item stacks and
- * handles the drag, and it already knows where the player inventory labels go. All this adds is
- * the panel behind them and readable label colours.
- */
 public class ModuleWorkbenchScreen extends AbstractContainerScreen<ModuleWorkbenchMenu> {
+    private static final int CYAN = 0xFF72E5D5, INK = 0xFFE5F1F5, MUTED = 0xFF899FA9;
+    private final ItemStack[] icons = java.util.Arrays.stream(DroneModules.FLAGS)
+            .mapToObj(DroneModules::moduleStack).toArray(ItemStack[]::new);
+    private int selected = -1;
 
-    private static final Identifier BACKGROUND =
-            Identifier.fromNamespaceAndPath("descrycraft", "textures/gui/module_workbench.png");
+    public ModuleWorkbenchScreen(ModuleWorkbenchMenu menu, Inventory inventory, Component title) {
+        super(menu, inventory, title, 308, 226);
+    }
 
-    /** 标题色，和面板边框的青色同一路。 */
-    private static final int TITLE_COLOUR = 0xFF6FE3F5;
-    /** 玩家物品栏标签，比标题暗一档，主次分明。 */
-    private static final int INVENTORY_COLOUR = 0xFF8FA6B2;
+    private static Component label(String key) { return Component.translatable("bench.descrycraft." + key); }
 
-    public ModuleWorkbenchScreen(ModuleWorkbenchMenu menu, Inventory playerInventory, Component title) {
-        super(menu, playerInventory, title, 176, 166);
+    private void cycle(int delta) {
+        var drones = menu.drones();
+        if (!drones.isEmpty()) selected = drones.get(Math.floorMod(drones.indexOf(selected) + delta, drones.size()));
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        int x = (this.width - this.imageWidth) / 2;
-        int y = (this.height - this.imageHeight) / 2;
-        // The short blit overload assumes a 256x256 sheet - it forwards a hardcoded 256, 256 as the
-        // texture size. This panel is 176x166, so that overload samples only the top-left 68% x 65%
-        // of the image and stretches it across the whole quad: the screen comes out around 1.45x
-        // too big and every slot well lands nowhere near its slot. Pass the real size explicitly.
-        graphics.blit(RenderPipelines.GUI_TEXTURED, BACKGROUND, x, y, 0.0F, 0.0F,
-                this.imageWidth, this.imageHeight, this.imageWidth, this.imageHeight);
+    protected void extractLabels(GuiGraphicsExtractor g, int mx, int my) {
+        int x = mx - leftPos, y = my - topPos;
+        g.fill(0, 0, imageWidth, imageHeight, 0xFC09161E);
+        g.outline(0, 0, imageWidth, imageHeight, 0xFF42616B);
+        g.text(font, title, 10, 8, CYAN, false);
+        var drones = menu.drones();
+        if (drones.isEmpty()) {
+            selected = -1;
+            g.centeredText(font, label("empty"), 154, 105, INK);
+            return;
+        }
+        if (!drones.contains(selected)) selected = drones.getFirst();
+        var hull = menu.getSlot(selected).getItem();
+        String count = (drones.indexOf(selected) + 1) + " / " + drones.size();
+        g.text(font, count, 296 - font.width(count), 8, MUTED, false);
+        g.fill(8, 22, 300, 47, 0xFF162F3B);
+        for (int bx : new int[]{8, 276}) {
+            g.fill(bx, 22, bx + 24, 47, x >= bx && x < bx + 24 && y >= 22 && y < 47 ? 0xFF347279 : 0xFF214652);
+            g.centeredText(font, bx == 8 ? "<" : ">", bx + 12, 30, CYAN);
+        }
+        g.item(hull, 39, 26);
+        String slot = selected == Inventory.INVENTORY_SIZE ? label("offhand").getString() : "#" + (selected + 1);
+        g.text(font, font.plainSubstrByWidth(hull.getHoverName().getString(), 168), 61, 30, INK, false);
+        g.text(font, slot, 268 - font.width(slot), 30, CYAN, false);
+        if (x >= 33 && x < 276 && y >= 22 && y < 47) g.setTooltipForNextFrame(font, hull, mx, my);
+        for (int i = 0; i < icons.length; i++) {
+            int bx = 8 + i % 2 * 148, by = 52 + i / 2 * 22, flag = DroneModules.FLAGS[i];
+            boolean hover = x >= bx && x < bx + 144 && y >= by && y < by + 20;
+            boolean fitted = DroneModules.has(DroneModules.of(hull), flag);
+            var supply = menu.supply(flag);
+            boolean can = fitted ? DroneModules.canRemove(DroneModules.of(hull), flag)
+                    : !supply.isEmpty() && ((DroneModuleItem) icons[i].getItem()).canInstallOn(hull);
+            boolean off = DroneModules.has(DroneModules.offOf(hull), flag);
+            int color = fitted ? off ? 0xFFFFBF63 : CYAN : can ? INK : MUTED;
+            g.fill(bx, by, bx + 144, by + 20, fitted ? 0xFF16403F : can ? 0xFF1A303B : 0xFF111F28);
+            if (hover) g.outline(bx, by, 144, 20, color);
+            g.item(icons[i], bx + 3, by + 2);
+            g.text(font, font.plainSubstrByWidth(icons[i].getHoverName().getString(), 96), bx + 22, by + 6, color, false);
+            String state = fitted ? off ? "OFF" : "ON" : can ? "+" : "–";
+            g.text(font, state, bx + 138 - font.width(state), by + 6, color, false);
+            if (hover) {
+                String hint = can ? fitted ? "remove" : "install" : fitted ? "required"
+                        : !((DroneModuleItem) icons[i].getItem()).canInstallOn(hull) ? "blocked" : "missing";
+                g.setComponentTooltipForNextFrame(font, List.of(icons[i].getHoverName(),
+                        Component.translatable(icons[i].getItem().getDescriptionId() + ".desc"), label(hint)), mx, my);
+            }
+        }
+        g.centeredText(font, label("hint"), 154, 211, MUTED);
     }
 
-    /**
-     * 自己画标签，因为原版那套在这个面板上完全看不见。
-     *
-     * <p>{@code AbstractContainerScreen#extractLabels} 用的颜色是 {@code 0x404040} - 深灰，而且
-     * 最后一个参数传的是 {@code false}，连投影都不带。这套配色是给原版那种浅米色 GUI 准备的，
-     * 落到这张近黑的科技感面板上，标题和"物品栏"两个字就彻底糊进背景里了，看起来像整个界面
-     * 一个字都没有。这里换成面板同色系的青与灰蓝，并打开投影。
-     */
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        graphics.text(this.font, this.title, this.titleLabelX, this.titleLabelY,
-                TITLE_COLOUR, true);
-        graphics.text(this.font, this.playerInventoryTitle, this.inventoryLabelX,
-                this.inventoryLabelY, INVENTORY_COLOUR, true);
+    public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        double x = event.x() - leftPos, y = event.y() - topPos;
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && y >= 22 && y < 47) {
+            if (x >= 8 && x < 32) cycle(-1);
+            if (x >= 276 && x < 300) cycle(1);
+        }
+        if (selected < 0 || x < 8 || x >= 300 || y < 52 || y >= 206
+                || (x - 8) % 148 >= 144 || (y - 52) % 22 >= 20) return true;
+        int i = (int) ((y - 52) / 22) * 2 + (int) ((x - 8) / 148);
+        boolean remove = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
+        if (i < icons.length && (remove || event.button() == InputConstants.MOUSE_BUTTON_LEFT)) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
+                    ModuleWorkbenchMenu.button(selected, DroneModules.FLAGS[i], remove));
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        if (vertical != 0) cycle(vertical > 0 ? -1 : 1);
+        return true;
     }
 }

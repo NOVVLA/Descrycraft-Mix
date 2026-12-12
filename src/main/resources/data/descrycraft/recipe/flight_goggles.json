@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LLL",
+    "GSG",
+    " R "
+  ],
+  "key": {
+    "L": "minecraft:leather",
+    "G": "minecraft:tinted_glass",
+    "S": "minecraft:spyglass",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "descrycraft:flight_goggles",
+    "count": 1
+  }
+}

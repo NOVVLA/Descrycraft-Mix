@@ -15,6 +15,8 @@ import dev.descrycraft.descrycraft.entity.ReconDroneEntity;
 import dev.descrycraft.descrycraft.block.LaunchBox;
 import dev.descrycraft.descrycraft.entity.SurfaceSurvey;
 import dev.descrycraft.descrycraft.network.FleetPayload;
+import dev.descrycraft.descrycraft.network.GogglePayload;
+import dev.descrycraft.descrycraft.menu.ModuleWorkbenchMenu;
 import dev.descrycraft.descrycraft.registry.DroneEffects;
 import dev.descrycraft.descrycraft.server.SmokeClouds;
 import dev.descrycraft.descrycraft.network.SmokePayload;
@@ -114,6 +116,34 @@ public final class DroneInventoryCheck {
         inv.clearContent();
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         System.out.println("Verified creative fitting and slot sync");
+        check(ReconDroneEntity.BATTERY_DRAIN_TICKS == 120, "Wrong default battery interval");
+        var bench = new ModuleWorkbenchMenu(8, inv);
+        inv.setItem(3, DroneModules.droneStack(0, false));
+        inv.setItem(6, DroneModules.droneStack(0, true));
+        inv.setItem(29, new ItemStack(ModItems.SURVEY.get(), 2));
+        check(bench.drones().equals(java.util.List.of(3, 6)), "Bench inventory");
+        int install = ModuleWorkbenchMenu.button(3, DroneModules.SURVEY, false);
+        check(!bench.clickMenuButton(player, ModuleWorkbenchMenu.button(6, DroneModules.SURVEY, false)),
+                "Bench accepted wrong hull");
+        check(bench.clickMenuButton(player, install) && !bench.clickMenuButton(player, install)
+                && DroneModules.of(inv.getItem(3)) == DroneModules.SURVEY && inv.getItem(29).getCount() == 1,
+                "Duplicate install or lost board");
+        check(bench.clickMenuButton(player, ModuleWorkbenchMenu.button(3, DroneModules.SURVEY, true))
+                && inv.countItem(ModItems.SURVEY.get()) == 2, "Bench refund");
+        ItemStack jet = new ItemStack(ModItems.JET_MODULE.get());
+        jet.setDamageValue(3100);
+        inv.setItem(40, jet);
+        check(bench.clickMenuButton(player, ModuleWorkbenchMenu.button(3, DroneModules.JET, false))
+                && DroneModules.jetWear(inv.getItem(3)) == 3100 && inv.getItem(40).isEmpty(), "Offhand jet wear");
+        for (int n = 0; n < 36; n++) if (inv.getItem(n).isEmpty()) inv.setItem(n, new ItemStack(Blocks.STONE, 64));
+        check(!bench.clickMenuButton(player, ModuleWorkbenchMenu.button(3, DroneModules.JET, true))
+                && DroneModules.jetWear(inv.getItem(3)) == 3100, "Full backpack lost jet");
+        inv.clearContent();
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(ModItems.FLIGHT_GOGGLES.get()));
+        check(GogglePayload.worn(player), "Goggles not equipped");
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
+        check(!GogglePayload.worn(player), "Goggles remained active");
+        System.out.println("Verified inventory bench, offhand, wear, full inventory and battery interval");
         var legacy = new ItemStack(ModItems.RECON_DRONE.get());
         legacy.set(ModDataComponents.DRONE_MODULES.get(), 3 | DroneModules.FOLLOW);
         check(DroneModules.attackHull(legacy) && DroneModules.of(legacy) == DroneModules.FOLLOW,
@@ -203,10 +233,38 @@ public final class DroneInventoryCheck {
         var base = scout.survey.snapshot().tiles();
         check(!base.isEmpty() && base.stream().allMatch(t -> t.pos().getY() == SurfaceSurvey.UNKNOWN
                 && !t.block().getPath().equals("diamond_block")), "Hidden surface or height leaked");
+        var basic = scout.survey.sample(level, scout, true);
+        check(!basic.isEmpty() && basic.stream().allMatch(t -> t.offset() == -1
+                && t.pos().getY() == SurfaceSurvey.UNKNOWN), "Basic feed leaked altitude");
+        check(second.survey.sample(level, second, true).isEmpty(), "Wrong hull sent point cloud");
         scout.setModules(DroneModules.SURVEY | DroneModules.SLING);
+        var wall = origin.above(3).south(2);
+        level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(wall.south(), Blocks.GOLD_BLOCK.defaultBlockState());
+        scout.setYRot(0);
+        scout.setXRot(0);
+        var points = scout.survey.sample(level, scout, true);
+        check(points.stream().anyMatch(p -> !p.ground() && p.pos().equals(wall)
+                && p.point().z == wall.getZ()), "Missing vertical surface");
+        check(points.stream().noneMatch(p -> p.pos().equals(wall.south()) || p.pos().equals(origin.below())),
+                "Survey mapped a hidden block");
+        var feed = new GogglePayload(level.dimension().identifier(), scout.getId(), scout.blockPosition(),
+                true, points, java.util.List.of(2, 5));
+        var wire = io.netty.buffer.Unpooled.buffer();
+        try {
+            GogglePayload.STREAM_CODEC.encode(wire, feed);
+            check(feed.equals(GogglePayload.STREAM_CODEC.decode(wire)), "Goggle packet mismatch");
+        } finally {
+            wire.release();
+        }
+        level.removeBlock(wall, false);
+        level.removeBlock(wall.south(), false);
+        System.out.println("Verified goggle ground, wall samples, occlusion and codec");
         scout.survey.sample(level, scout);
         check(scout.survey.snapshot().tiles().stream().anyMatch(t -> t.pos().equals(origin)), "Missing elevation");
         var packet = new FleetPayload(java.util.List.of(FleetPayload.Entry.of(scout, player), FleetPayload.Entry.of(second, player)));
+        check(packet.entries().getFirst().modules() == (DroneModules.SURVEY | DroneModules.SLING)
+                && packet.entries().getFirst().capacity() == 25, "Missing remote loadout");
         var bytes = io.netty.buffer.Unpooled.buffer();
         try {
             FleetPayload.STREAM_CODEC.encode(bytes, packet);

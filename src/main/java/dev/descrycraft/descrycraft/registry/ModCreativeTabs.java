@@ -37,6 +37,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.FOLLOW_MODULE.get());
                         output.accept(ModItems.GIMBAL_MODULE.get());
                         output.accept(ModItems.REMOTE.get());
+                        output.accept(ModItems.FLIGHT_GOGGLES.get());
                         output.accept(ModItems.LAUNCH_BOX.get());
                         output.accept(ModItems.SURVEY.get());
                         output.accept(ModItems.SLING.get());
