@@ -342,7 +342,17 @@ public final class DroneController {
     private static int pendingLink = -1;
     private static int pendingTicks;
 
+    private static final PilotTerrainGuard TERRAIN = new PilotTerrainGuard();
+
+    public static boolean waitForTerrain(LocalPlayer player) {
+        if (!TERRAIN.watching(player) || player.isPassenger() || player.isSpectator()) return false;
+        // ClientLevel.hasChunk always returns true in 26.3. Ask the actual cache instead.
+        return TERRAIN.shouldWait(player, isLinked() || pendingLink >= 0, player.getBoundingBox(),
+                player.level().getChunkSource()::hasChunk);
+    }
+
     public static void link(int droneId) {
+        TERRAIN.arm(Minecraft.getInstance().player);
         pendingLink = droneId;
         pendingTicks = 100;
         tryLink();
@@ -359,6 +369,7 @@ public final class DroneController {
             return;
         }
         pendingLink = -1;
+        TERRAIN.arm(minecraft.player);
         DroneHud.clearDropout();
         DroneControlState.pilotedDroneId = droneId;
         DroneMarkerOverlay.refresh();
@@ -473,7 +484,7 @@ public final class DroneController {
                 : DroneSignal.amount(drone, Math.sqrt(drone.distanceToSqr(minecraft.player)));
         syncLook();
         holdPlayer(minecraft.player);
-        if (!minecraft.player.isPassenger()) reportBodyPosition(minecraft, minecraft.player);
+        if (!minecraft.player.isPassenger() && !waitForTerrain(minecraft.player)) reportBodyPosition(minecraft, minecraft.player);
 
         if (drone.jet()) {
             if (priorCamera == null) priorCamera = minecraft.options.getCameraType();

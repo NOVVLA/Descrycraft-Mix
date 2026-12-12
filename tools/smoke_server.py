@@ -67,6 +67,7 @@ def boot(commands):
         assert "Verified scope orders" in text, "Dispatch checks did not complete"
         assert "Verified camera shutter" in text, "Camera checks did not complete"
         assert "Verified periscope height" in text, "Periscope checks did not complete"
+        assert "Verified remote pilot terrain guard" in text, "Pilot terrain guard failed"
         assert "Verified jet throttle, wear, collision and broadcast range" in text, "Jet checks did not complete"
         assert "Verified stacked launch, sight, inventory, spacing and succession" in text, "Launch checks did not complete"
         assert "Verified impact, cover and smoke volume" in text, "Impact checks did not complete"

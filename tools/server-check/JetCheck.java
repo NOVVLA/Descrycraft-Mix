@@ -1,5 +1,6 @@
 package dev.descrycraft.descrycraft.entity;
 
+import dev.descrycraft.descrycraft.client.PilotTerrainGuard;
 import dev.descrycraft.descrycraft.item.DroneModules;
 import dev.descrycraft.descrycraft.registry.ModEntities;
 import dev.descrycraft.descrycraft.registry.ModItems;
@@ -36,8 +37,27 @@ public final class JetCheck {
         check(launched.isPilotedBy(pilot) && launched.throttle() == 4 && launched.jetWear() == 1234, "FPV launch");
         BroadcastView.refresh(pilot, launched);
         check(BroadcastView.isCamera(pilot, launched), "Pilot view not set");
+        var terrain = new PilotTerrainGuard();
+        var body = pilot.getBoundingBox();
+        PilotTerrainGuard.Loaded missing = (x, z) -> false;
+        PilotTerrainGuard.Loaded loaded = (x, z) -> true;
+        check(!terrain.shouldWait(pilot, false, body, missing), "Ordinary movement affected");
+        terrain.arm(pilot);
+        check(!terrain.shouldWait(pilot, true, body, loaded), "Loaded physics blocked");
+        launched.setPos(origin.add(768, 0, 0));
+        var remote = BroadcastView.center(pilot, pilot.chunkPosition());
+        check(remote.equals(launched.chunkPosition()) && !remote.equals(pilot.chunkPosition()), "Remote centre");
+        PilotTerrainGuard.Loaded remoteOnly = (x, z) -> Math.abs(x - remote.x()) <= 8 && Math.abs(z - remote.z()) <= 8;
+        check(terrain.shouldWait(pilot, true, body, remoteOnly), "Missing floor during remote flight");
         launched.disconnectPilot();
         check(!BroadcastView.isCamera(pilot, launched), "Pilot view not cleared");
+        check(BroadcastView.center(pilot, pilot.chunkPosition()).equals(pilot.chunkPosition()), "Body centre");
+        for (int tick = 0; tick < 100; tick++)
+            check(terrain.shouldWait(pilot, false, body, missing), "Movement before terrain returned");
+        check(terrain.shouldWait(pilot, false, body.move(-8, 0, -8), (x, z) -> x != -1 || z != -1),
+                "Missing corner of floor");
+        check(!terrain.shouldWait(pilot, false, body, loaded) && !terrain.watching(pilot), "Movement stayed frozen");
+        System.out.println("Verified remote pilot terrain guard and delayed chunk return");
         launched.discard();
         var leaves = new BlockPos(7, 200, 8);
         var wall = leaves.east(4);
