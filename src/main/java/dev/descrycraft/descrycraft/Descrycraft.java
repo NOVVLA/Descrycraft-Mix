@@ -20,6 +20,10 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.registries.Registries;
 
 @Mod(Descrycraft.MOD_ID)
 public final class Descrycraft {
@@ -46,6 +50,7 @@ public final class Descrycraft {
         ModItems.ITEMS.register(modBus);
         ModEntities.ENTITY_TYPES.register(modBus);
         ModSounds.SOUNDS.register(modBus);
+        PARTICLES.register(modBus);
         dev.descrycraft.descrycraft.registry.DroneEffects.EFFECTS.register(modBus);
         ModMenus.MENUS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
@@ -56,6 +61,11 @@ public final class Descrycraft {
         modBus.addListener(ModNetwork::register);
         NeoForge.EVENT_BUS.addListener(ModCommands::register);
     }
+
+    private static final DeferredRegister<ParticleType<?>> PARTICLES =
+            DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
+    public static final java.util.function.Supplier<SimpleParticleType> TRACER =
+            PARTICLES.register("patrol_tracer", () -> new SimpleParticleType(false));
 
     private void onConfigLoading(ModConfigEvent.Loading event) {
         applyConfig(event);

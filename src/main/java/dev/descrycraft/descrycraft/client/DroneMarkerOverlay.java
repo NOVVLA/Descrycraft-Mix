@@ -301,8 +301,10 @@ public final class DroneMarkerOverlay {
                 }
                 continue;
             }
-            double px = width * 0.5D - sx * focal / depth;
-            double py = height * 0.5D - sy * focal / depth;
+            double lens = PatrolScope.markerFocal(focal, sx / depth, sy / depth);
+            if (lens == 0) continue;
+            double px = width * 0.5D - sx * lens / depth;
+            double py = height * 0.5D - sy * lens / depth;
 
             if (px < -24.0D || py < -24.0D || px > width + 24.0D || py > height + 24.0D) {
                 if (edgeIndicator && drawn < maxLabels) {
@@ -410,7 +412,7 @@ public final class DroneMarkerOverlay {
             if (!(entity instanceof LivingEntity target) || target.isRemoved()) {
                 continue;
             }
-            Vec3 centre = target.getBoundingBox().getCenter();
+            Vec3 centre = PatrolScope.center(target);
             double rx = centre.x - eye.x;
             double ry = centre.y - eye.y;
             double rz = centre.z - eye.z;
@@ -426,8 +428,10 @@ public final class DroneMarkerOverlay {
                 }
                 continue;
             }
-            double px = width * 0.5D - sx * focal / depth;
-            double py = height * 0.5D - sy * focal / depth;
+            double lens = PatrolScope.markerFocal(focal, sx / depth, sy / depth);
+            if (lens == 0) continue;
+            double px = width * 0.5D - sx * lens / depth;
+            double py = height * 0.5D - sy * lens / depth;
             if (px < -24.0D || py < -24.0D || px > width + 24.0D || py > height + 24.0D) {
                 if (edgeIndicator) {
                     drawEdgeIndicator(graphics, width, height,

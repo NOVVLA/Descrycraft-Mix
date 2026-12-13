@@ -12,6 +12,9 @@ import net.minecraft.world.phys.Vec3;
 public record BayonetEvent(int kind, int actor, Vec3 point) implements CustomPacketPayload {
     public static final int IMPACT = 1;
     public static final int EMERGENCY = 2;
+    public static final int FOCUS = 3;
+    public static final int LOCKED = 4;
+    public static final int RELOAD = 5;
     public static final Type<BayonetEvent> TYPE = new Type<>(
             Identifier.fromNamespaceAndPath(Descrycraft.MOD_ID, "bayonet_event"));
     public static final StreamCodec<ByteBuf, BayonetEvent> STREAM_CODEC = StreamCodec.composite(

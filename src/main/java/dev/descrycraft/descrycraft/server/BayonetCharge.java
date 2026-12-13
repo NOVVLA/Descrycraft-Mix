@@ -22,6 +22,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.phys.Vec3;
@@ -43,13 +45,40 @@ import static dev.descrycraft.descrycraft.network.DroneActionPayload.*;
 public final class BayonetCharge {
     private static final Map<ServerPlayer, BayonetCharge> ACTIVE = new WeakHashMap<>();
     private static final ThreadLocal<LivingEntity> REWARD = new ThreadLocal<>();
+    private static final Map<ServerPlayer, Lock> LOCKED = new WeakHashMap<>();
+    private record Lock(UUID target, long expires) {}
     private final int slot;
     private final ItemStack rifle;
-    private int phase, elapsed, sprintTicks, gazeTicks, jumpWindow;
+    private int phase, elapsed, sprintTicks, jumpWindow;
     private boolean jumping;
-    private UUID seen;
     private Vec3 heading = Vec3.ZERO;
     private float yaw;
+
+    public static void toggleLock(ServerPlayer player) {
+        if (!eligible(player) || busy(player)) return;
+        var target = ChargePath.sight(player);
+        UUID next = target == null ? null : target.getUUID();
+        Lock previous = LOCKED.get(player);
+        UUID old = previous == null ? null : previous.target();
+        if (next != null && next.equals(old)) next = null;
+        if (next == null) LOCKED.remove(player);
+        else {
+            LOCKED.put(player, new Lock(next, player.level().getGameTime() + 600));
+            ScopeMarks.spot(player.level(), target);
+        }
+        int id = next == null ? -1 : player.level().getEntity(next).getId();
+        PacketDistributor.sendToPlayer(player, new BayonetEvent(BayonetEvent.LOCKED, id, Vec3.ZERO));
+        player.sendOverlayMessage(Component.translatable(next == null
+                ? "bayonet.descrycraft.lock_cleared" : "bayonet.descrycraft.locked"));
+    }
+
+    private void syncFocus(ServerPlayer player, boolean enabled) {
+        var lock = LOCKED.get(player);
+        UUID focus = enabled && lock != null ? lock.target() : null;
+        var target = focus == null ? null : player.level().getEntity(focus);
+        PacketDistributor.sendToPlayer(player, new BayonetEvent(BayonetEvent.FOCUS,
+                target == null ? -1 : target.getId(), Vec3.ZERO));
+    }
 
     private BayonetCharge(ServerPlayer p) {
         slot = p.getInventory().getSelectedSlot();
@@ -103,8 +132,8 @@ public final class BayonetCharge {
         phase = next;
         elapsed = 0;
         if (phase != WIND) sprintTicks = 0;
-        seen = null;
-        gazeTicks = 0;
+        if (phase == IDLE) syncFocus(p, false);
+        else if (phase == RUN || phase == LAST_WIND) syncFocus(p, true);
         PacketDistributor.sendToPlayer(p, new BayonetState(slot, phase, point));
     }
 
@@ -162,22 +191,9 @@ public final class BayonetCharge {
         p.containerMenu.broadcastChanges();
     }
 
-    private void watch(ServerPlayer p) {
-        var target = ChargePath.sight(p);
-        if (target == null || !target.getUUID().equals(seen)) {
-            seen = target == null ? null : target.getUUID();
-            gazeTicks = 0;
-        }
-        if (target != null && ++gazeTicks == 100) {
-            ScopeMarks.spot(p.level(), target);
-            p.sendOverlayMessage(Component.translatable("scope.descrycraft.spotted"));
-            gazeTicks = 0;
-        }
-    }
-
     private void miss(ServerPlayer p) {
-        p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60));
-        p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200));
+        p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 18 * 20));
+        p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60 * 20));
         p.sendOverlayMessage(Component.translatable("bayonet.descrycraft.miss"));
         change(p, IDLE, Vec3.ZERO);
         LastCharge.fail(p);
@@ -222,6 +238,8 @@ public final class BayonetCharge {
             strike(p, victim);
             if (victim.isAlive()) return false;
             if (phase == LAST_WIND) award(p, "bayonet_charge");
+            p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 9 * 20));
+            p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 30 * 20));
             LastCharge.success(p);
             change(p, HIT, center);
             p.level().sendParticles(ParticleTypes.CRIT, center.x, center.y, center.z, 24, .32, .4, .32, .18);
@@ -256,6 +274,8 @@ public final class BayonetCharge {
     static void strike(ServerPlayer player, LivingEntity victim) {
         if (!ChargePath.validTarget(player, victim)) return;
         REWARD.set(victim);
+        Mob mob = victim instanceof Mob target ? target : null;
+        java.util.EnumMap<EquipmentSlot, Float> oldChances = new java.util.EnumMap<>(EquipmentSlot.class);
         try {
             victim.setLastHurtByPlayer(player, 100);
             victim.setLastHurtByMob(player);
@@ -265,10 +285,15 @@ public final class BayonetCharge {
                 if (victim instanceof Player target) target.getCooldowns().addCooldown(shield, 100);
                 victim.level().broadcastEntityEvent(victim, (byte) 30);
             }
+            if (mob != null) for (var slot : EquipmentSlot.VALUES) {
+                oldChances.put(slot, mob.getDropChances().byEquipment(slot));
+                mob.setGuaranteedDrop(slot);
+            }
             var source = new DamageSource(player.damageSources().genericKill().typeHolder(), player);
             victim.setHealth(0);
             victim.die(source);
         } finally {
+            if (mob != null) oldChances.forEach(mob::setDropChance);
             REWARD.remove();
         }
     }
@@ -280,13 +305,21 @@ public final class BayonetCharge {
         }
     }
 
-    public static boolean bonusLoot(LivingEntity entity) {
-        return entity == REWARD.get() && !(entity instanceof Player);
+    public static boolean guaranteedLoot(LivingEntity entity) { return entity == REWARD.get() && !(entity instanceof Player); }
+
+    public static boolean guaranteedLoot(net.minecraft.world.level.storage.loot.LootContext context) {
+        return context.getOptional(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY)
+                instanceof LivingEntity entity && guaranteedLoot(entity);
     }
 
     @SubscribeEvent
     public static void tick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        var lock = LOCKED.get(player);
+        if (lock != null && (!player.isAlive() || lock.expires() <= player.level().getGameTime()
+                || !(player.level().getEntity(lock.target()) instanceof LivingEntity target) || !target.isAlive())) {
+            clearLock(player);
+        }
         var state = ACTIVE.get(player);
         if (state != null && (!eligible(player) || state.slot != player.getInventory().getSelectedSlot()
                 || state.rifle != player.getMainHandItem())) {
@@ -355,12 +388,27 @@ public final class BayonetCharge {
                     return;
                 }
                 sprintTicks = atSpeed(p) ? Math.min(3, sprintTicks + 1) : 0;
-                watch(p);
             }
         }
     }
 
-    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) { ACTIVE.remove(event.getEntity()); }
-    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event) { ACTIVE.remove(event.getEntity()); }
-    @SubscribeEvent public static void stop(ServerStoppedEvent event) { ACTIVE.clear(); }
+    private static void clearLock(ServerPlayer player) {
+        if (LOCKED.remove(player) != null) {
+            PacketDistributor.sendToPlayer(player, new BayonetEvent(BayonetEvent.LOCKED, -1, Vec3.ZERO));
+            PacketDistributor.sendToPlayer(player, new BayonetEvent(BayonetEvent.FOCUS, -1, Vec3.ZERO));
+        }
+    }
+
+    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        ACTIVE.remove(event.getEntity());
+        LOCKED.remove(event.getEntity());
+    }
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        ACTIVE.remove(event.getEntity());
+        if (event.getEntity() instanceof ServerPlayer player) clearLock(player);
+    }
+    @SubscribeEvent public static void stop(ServerStoppedEvent event) {
+        ACTIVE.clear();
+        LOCKED.clear();
+    }
 }

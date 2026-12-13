@@ -73,7 +73,7 @@ public final class ScopeCheck {
         level.setBlockAndUpdate(target, Blocks.STONE.defaultBlockState());
         ScopeMarks.mark(a.player, false);
         ScopeMarks.broadcast(level, viewers);
-        check(a.count == 0, "Unscoped mark");
+        check(a.last == null || a.last.points().isEmpty() && a.last.contacts().isEmpty(), "Unscoped mark");
         a.player.startUsingItem(InteractionHand.MAIN_HAND);
         check(a.player.isScoping() && PeriscopeItem.raised(a.player), "Spyglass ability");
         b.player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.FLIGHT_GOGGLES.get()));
@@ -88,11 +88,12 @@ public final class ScopeCheck {
         var cow = EntityTypes.COW.create(level, EntitySpawnReason.COMMAND);
         cow.setPos(top.add(0, -0.3, 4));
         check(level.addFreshEntity(cow), "Could not add creature");
+        int packetsBeforeOcclusion = b.count;
         level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
         clock.setGameTime(now + 5);
         ScopeMarks.mark(a.player, true);
         ScopeMarks.broadcast(level, viewers);
-        check(b.last.contacts().isEmpty() && b.count == 1, "Occluded spot or redundant packet");
+        check(b.last.contacts().isEmpty() && b.count == packetsBeforeOcclusion, "Occluded spot or redundant packet");
         level.removeBlock(wall, false);
         clock.setGameTime(now + 10);
         ScopeMarks.mark(a.player, true);

@@ -63,9 +63,12 @@ final class SplatOverlay {
         Vec3 delta = point.subtract(camera.position());
         double depth = FlightGoggles.Projection.dot(delta, camera.forwardVector());
         if (depth < 0.15) return null;
-        double scale = view.focal() / depth;
-        return new Point((float) (view.width() * 0.5 - FlightGoggles.Projection.dot(delta, camera.leftVector()) * scale),
-                (float) (view.height() * 0.5 - FlightGoggles.Projection.dot(delta, camera.upVector()) * scale), (float) scale);
+        double sx = FlightGoggles.Projection.dot(delta, camera.leftVector()) / depth;
+        double sy = FlightGoggles.Projection.dot(delta, camera.upVector()) / depth;
+        double lens = PatrolScope.markerFocal(view.focal(), sx, sy);
+        if (lens == 0) return null;
+        return new Point((float) (view.width() * .5 - sx * lens),
+                (float) (view.height() * .5 - sy * lens), (float) (lens / depth));
     }
 
     void add(SplatHistory.Patch patch) {
@@ -76,7 +79,7 @@ final class SplatOverlay {
         if (mid == null || mid.x < -mid.scale || mid.x > view.width() + mid.scale
                 || mid.y < -mid.scale || mid.y > view.height() + mid.scale) return;
         // Let nearby geometry show through, even when a whole face fills the lens.
-        float proximity = Math.clamp((float) ((view.focal() / mid.scale - 1.5) / 4), 0F, 1F);
+        float proximity = Math.clamp((float) ((center.distanceTo(view.camera().position()) - 1.5) / 4), 0F, 1F);
         float surface = 0.24F + 0.76F * proximity;
         float alpha = patch.dotAlpha(tick) * (hit.living() ? 1 : surface);
         int tint = hit.living() ? 0xFF9861 : switch (Direction.from3DDataValue(hit.normal()).getAxis()) {

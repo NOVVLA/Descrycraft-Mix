@@ -13,6 +13,12 @@ public final class PatrolCheck {
                 || PatrolEvents.damage(80) != 43.75F || PatrolEvents.damage(180) != 43.75F)
             throw new AssertionError("Patrol falloff");
         var level = player.level();
+        var trace = new PatrolEvents.Trace(player.getUUID(), Vec3.ZERO, Vec3.ZERO, new Vec3(3, 0, 4), null);
+        for (int i = 1; i <= 20; i++) {
+            var next = trace.nextPoint();
+            if (Math.abs(next.y + .00035 * 25 * i * i) > 1e-8) throw new AssertionError("Patrol drop at " + i);
+            trace = new PatrolEvents.Trace(trace.owner(), trace.start(), next, trace.speed(), null);
+        }
         var switchPos = rack.getBlockPos().west();
         var wall = BlockPos.containing(player.getEyePosition()).south(3);
         var flash = wall.north();

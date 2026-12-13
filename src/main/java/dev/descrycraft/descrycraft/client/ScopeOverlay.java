@@ -51,6 +51,9 @@ final class ScopeOverlay {
         });
         event.registerEntityModifier(new TypeToken<EntityRenderer<Entity, EntityRenderState>>() {},
                 (Entity entity, EntityRenderState state) -> {
+                    if (entity instanceof LivingEntity) {
+                        state.setRenderData(ChargeEffects.FADED, !state.isInvisible && ChargeEffects.focused(entity.getId()));
+                    }
                     if (state instanceof net.minecraft.client.renderer.entity.state.LivingEntityRenderState living
                             && CameraScreen.live() != null) {
                         living.lightCoords = net.minecraft.util.LightCoordsUtil.FULL_BRIGHT;

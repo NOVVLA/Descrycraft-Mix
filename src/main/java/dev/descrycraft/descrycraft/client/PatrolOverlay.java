@@ -6,6 +6,7 @@ import dev.descrycraft.descrycraft.network.RackStatus;
 import dev.descrycraft.descrycraft.registry.ModItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.neoforged.neoforge.client.event.CalculatePlayerTurnEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -38,6 +39,15 @@ final class PatrolOverlay {
         return held() && Minecraft.getInstance().options.getCameraType().isFirstPerson();
     }
 
+    static void reloadStarted(int selected, int count) {
+        var player = Minecraft.getInstance().player;
+        if (player == null || player.getInventory().getSelectedSlot() != selected || !held()) return;
+        slot = selected;
+        previous = PatrolItem.rounds(player.getMainHandItem());
+        added = count;
+        reloaded = count > 0 ? player.tickCount : -100;
+    }
+
     private static boolean loading(int tick) {
         return tick - reloaded < PatrolItem.RELOAD_TICKS;
     }
@@ -59,13 +69,10 @@ final class PatrolOverlay {
             slot = selected;
         } else if (rounds == previous - 1) {
             fired = tick;
-            float kick = raise > .8F ? 1.15F : 2.25F;
+            float kick = (raise > .8F ? 1.15F : 2.25F) * 2;
             if (PatrolItem.fixed(player.getMainHandItem())) kick *= 1.12F;
             player.setXRot(Math.max(-90, player.getXRot() - kick));
             player.setYRot(player.getYRot() + (player.getRandom().nextFloat() - .5F) * kick * .54F);
-        } else if (rounds > previous) {
-            added = rounds - previous;
-            reloaded = tick;
         }
         previous = rounds;
         boolean aiming = PatrolItem.aiming(player) && !loading(tick) && !BayonetOverlay.busy();
@@ -77,7 +84,7 @@ final class PatrolOverlay {
         while (mc.options.keyAttack.consumeClick()) click = true;
         boolean reload = false;
         while (KeyMappings.RECALL.consumeClick()) reload = true;
-        if (!BayonetOverlay.busy() && (reload || (!pressed && (click || down)))) {
+        if (!BayonetOverlay.busy() && !loading(tick) && (reload || (!pressed && (click || down)))) {
             int action = reload ? DroneActionPayload.ACTION_RELOAD : DroneActionPayload.ACTION_PATROL;
             ClientPacketDistributor.sendToServer(new DroneActionPayload(action, -1));
         }
@@ -114,6 +121,12 @@ final class PatrolOverlay {
         int x = g.guiWidth()/2, y = g.guiHeight()/2;
         float tick = mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         BayonetOverlay.hud(g, tick);
+        if (ChargeEffects.locked() >= 0) {
+            var target = mc.level == null ? null : mc.level.getEntity(ChargeEffects.locked());
+            var label = target == null ? Component.translatable("bayonet.descrycraft.locked")
+                    : Component.translatable("bayonet.descrycraft.locked_name", target.getDisplayName());
+            g.centeredText(mc.font, label, x, y - 24, 0xFFFFE86A);
+        }
         if (firstPerson() && !BayonetOverlay.busy() && aim() < .55F && reload(tick) >= 1) {
             double radius = y * PatrolItem.hipSpread(mc.player) / Math.tan(Math.toRadians(fov) / 2);
             int gap = Math.max(3, (int) Math.round(radius + 6 * ease(1 - shot(tick) / 5)));
@@ -127,7 +140,6 @@ final class PatrolOverlay {
             }
         }
         int rounds = PatrolItem.rounds(mc.player.getMainHandItem());
-        if (reload(tick) < 1) rounds -= added - (int) (added * Mth.clamp((reload(tick) - .19F) / .61F, 0, 1));
         g.text(mc.font, rounds + " / 6", g.guiWidth()-48, g.guiHeight()-30, 0xFFFFDF92, true);
     }
 }

@@ -24,10 +24,11 @@ import static dev.descrycraft.descrycraft.network.BayonetState.*;
 public final class BayonetOverlay {
     private static final int TAP = 5;
     private static int phase, heldTicks, sprintTicks, slot = -1;
-    private static Vec3 point = Vec3.ZERO, previous, cameraFrom, cameraTo;
+    private static Vec3 point = Vec3.ZERO, previous, cameraFrom, cameraTo, lastEye;
     private static ClientLevel world;
     private static ChargePath.Forecast estimate;
-    private static float hitYaw, hitPitch;
+    private static float hitYaw, hitPitch, fromYaw, fromPitch, raised;
+    private static long poseNanos, hitStart;
     private static boolean waiting;
     private static long phaseNanos, turnNanos, fovNanos;
     private static double phaseAge;
@@ -49,11 +50,13 @@ public final class BayonetOverlay {
         phase = IDLE;
         heldTicks = sprintTicks = 0;
         waiting = false;
-        previous = cameraFrom = cameraTo = null;
+        previous = cameraFrom = cameraTo = lastEye = null;
         estimate = null;
         phaseNanos = turnNanos = fovNanos = 0;
         phaseAge = 0;
         fovGain = 1;
+        raised = 0;
+        poseNanos = hitStart = 0;
     }
 
     static void receive(BayonetState data, IPayloadContext ctx) {
@@ -68,15 +71,16 @@ public final class BayonetOverlay {
         if (phase == RUN || phase == HIT) ChargeEffects.launched();
         phaseNanos = turnNanos = System.nanoTime();
         phaseAge = 0;
-        if (phase == RUN) {
+        if (phase == RUN || phase == LAST_WIND) {
             cameraFrom = cameraTo = p.position();
+            lastEye = p.getEyePosition();
         } else if (phase == HIT) {
+            hitStart = phaseNanos;
+            fromYaw = p.getYRot();
+            fromPitch = p.getXRot();
             Vec3 d = point.subtract(p.getEyePosition());
-            hitYaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+            hitYaw = fromYaw + Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-d.x, d.z)) - fromYaw);
             hitPitch = (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance()));
-            p.setYRot(hitYaw);
-            p.setYHeadRot(hitYaw);
-            p.setXRot(hitPitch);
         }
         if (phase != WIND && phase != LAST_WIND) waiting = false;
     }
@@ -87,19 +91,28 @@ public final class BayonetOverlay {
         float t = Mth.clamp(age() / FIT_TIME, 0, 1);
         return phase == REMOVE ? 1 - t : t;
     }
-    static float rush(float tick) {
-        return switch (phase) {
+    private static float impactTime() {
+        return (System.nanoTime() - hitStart) / 600_000_000F;
+    }
+
+    static float rush() {
+        long now = System.nanoTime();
+        double dt = poseNanos == 0 ? .016 : Math.clamp((now - poseNanos) / 1e9, 0, .1);
+        poseNanos = now;
+        float goal = switch (phase) {
             case WIND -> ease(age() / WIND_TIME);
             case LAST_WIND -> ease(age() / LAST_WIND_TIME);
             case RUN -> 1;
-            case HIT -> ease(1 - age() / HIT_TIME);
+            case HIT -> ease((1 - impactTime()) / .55F);
             default -> 0;
         };
+        raised += (goal - raised) * (float) (1 - Math.exp(-dt * 26));
+        return raised;
     }
-    static float thrust(float tick) {
+    static float thrust() {
         if (phase != HIT) return 0;
-        float t = ChargeEffects.stopped() ? .23F : age() / HIT_TIME;
-        return ease(t / .23F) * ease((1 - t) / .48F);
+        float t = impactTime();
+        return ease(t / .26F) * ease((.86F - t) / .49F);
     }
 
     private static void send(int action) {
@@ -111,6 +124,16 @@ public final class BayonetOverlay {
         var p = mc.player;
         boolean click = false;
         while (KeyMappings.BAYONET.consumeClick()) click = true;
+        boolean lock = false;
+        while (KeyMappings.LOCK_TARGET.consumeClick()) lock = true;
+        if (PatrolOverlay.held()) {
+            if (KeyMappings.LOCK_TARGET.same(mc.options.keyDrop)) {
+                while (mc.options.keyDrop.consumeClick()) {}
+            }
+            if (lock) {
+                ClientPacketDistributor.sendToServer(new DroneActionPayload(DroneActionPayload.ACTION_LOCK_TARGET, -1));
+            }
+        }
         if (!PatrolOverlay.held() || world != mc.level || slot != p.getInventory().getSelectedSlot()) {
             if (waiting && p != null && mc.level == world) send(DroneActionPayload.ACTION_RELEASE);
             clear();
@@ -130,7 +153,7 @@ public final class BayonetOverlay {
         boolean fast = fixed && keys.forward() && !keys.backward() && !keys.shift() && !keys.jump()
                 && ChargePath.fullSprint(p, motion);
         sprintTicks = fast ? Math.min(3, sprintTicks + 1) : 0;
-        if (phase == RUN && cameraTo != null) {
+        if ((phase == RUN || phase == LAST_WIND) && cameraTo != null) {
             cameraFrom = cameraTo;
             cameraTo = p.position();
         }
@@ -185,14 +208,26 @@ public final class BayonetOverlay {
     }
 
     public static Vec3 smoothCamera(Vec3 eye, float partial) {
-        if (phase != RUN || cameraFrom == null || cameraTo == null || cameraFrom.distanceToSqr(cameraTo) > 5) return eye;
-        return eye.add(cameraFrom.lerp(cameraTo, partial).subtract(Minecraft.getInstance().player.position()));
+        if (phase == HIT) {
+            if (lastEye == null || lastEye.distanceToSqr(eye) > 5) return eye;
+            return lastEye.lerp(eye, ease(impactTime() / .2F));
+        }
+        if (cameraFrom == null || cameraTo == null || cameraFrom.distanceToSqr(cameraTo) > 5) return eye;
+        lastEye = eye.add(cameraFrom.lerp(cameraTo, partial).subtract(Minecraft.getInstance().player.position()));
+        return lastEye;
     }
 
     static void angles(ViewportEvent.ComputeCameraAngles event) {
         if (phase == HIT && PatrolOverlay.firstPerson()) {
-            event.setYaw(hitYaw);
-            event.setPitch(hitPitch);
+            float t = ease(impactTime() / .26F);
+            float yaw = Mth.lerp(t, fromYaw, hitYaw);
+            float pitch = Mth.lerp(t, fromPitch, hitPitch);
+            var p = Minecraft.getInstance().player;
+            p.setYRot(yaw);
+            p.setYHeadRot(yaw);
+            p.setXRot(pitch);
+            event.setYaw(yaw);
+            event.setPitch(pitch);
             event.setRoll(0);
         } else if (phase == RUN && PatrolOverlay.firstPerson()) {
             float motion = motion();
@@ -215,7 +250,7 @@ public final class BayonetOverlay {
         double dt = fovNanos == 0 ? .016 : Math.clamp((now - fovNanos) / 1e9, 0, .1);
         fovNanos = now;
         float target = switch (phase) {
-            case WIND, LAST_WIND -> 1.08F;
+            case WIND, LAST_WIND -> 1 + .24F * ease(age() / (phase == WIND ? WIND_TIME : LAST_WIND_TIME));
             case RUN -> 1.28F;
             case HIT -> 1.03F;
             default -> 1;

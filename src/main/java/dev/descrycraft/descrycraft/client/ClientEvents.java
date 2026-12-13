@@ -293,6 +293,7 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onRenderGui(RenderGuiEvent.Post event) {
+        PatrolScope.prepareHud(event.getGuiGraphics().guiHeight());
         FlightGoggles.tint(event.getGuiGraphics());
         DroneHud.render(event.getGuiGraphics());
         FlightGoggles.render(event.getGuiGraphics());

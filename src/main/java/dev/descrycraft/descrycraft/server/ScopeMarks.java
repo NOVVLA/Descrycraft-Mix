@@ -92,6 +92,11 @@ public final class ScopeMarks {
         marks.spotted.put(seen.getUUID(), level.getGameTime() + 600);
     }
 
+    static void clearSpot(ServerLevel level, LivingEntity seen) {
+        var marks = WORLDS.get(level);
+        if (marks != null) marks.spotted.remove(seen.getUUID());
+    }
+
     @SubscribeEvent
     public static void tick(LevelTickEvent.Post event) {
         if (event.getLevel() instanceof ServerLevel level && level.getGameTime() % 5 == 0) {

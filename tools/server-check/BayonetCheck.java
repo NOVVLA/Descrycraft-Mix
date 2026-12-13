@@ -65,7 +65,7 @@ public final class BayonetCheck {
     public static void reward(LivingDropsEvent event) {
         if (event.getEntity() != subject) return;
         var beef = event.getDrops().stream().filter(d -> d.getItem().is(Items.BEEF)).toList();
-        loot = beef.size() == 2 && beef.getFirst().getItem().getCount() == beef.getLast().getItem().getCount()
+        loot = beef.size() == 1
                 && event.getDrops().stream().filter(d -> d.getItem().is(Items.EMERALD)).count() == 1;
         event.setCanceled(true);
     }
@@ -173,8 +173,9 @@ public final class BayonetCheck {
             if (delta.y == 1) climbs++;
         }
         check(!stairs || climbs >= 31, "only climbed " + climbs);
-        check(last.phase() == IDLE && p.getEffect(MobEffects.SLOWNESS).getDuration() == 60
-                && p.getEffect(MobEffects.WEAKNESS).getDuration() == 200, "miss effects");
+        check(last.phase() == IDLE && p.getEffect(MobEffects.SLOWNESS).getDuration() == 360
+                && p.getEffect(MobEffects.WEAKNESS).getDuration() == 1200, "miss effects "
+                + p.getEffect(MobEffects.SLOWNESS) + " / " + p.getEffect(MobEffects.WEAKNESS));
         p.removeAllEffects();
         double distance = p.getZ() - 8.5;
         check(Math.abs(distance - forecast.distance()) < 1e-6, "range mismatch");
@@ -225,10 +226,16 @@ public final class BayonetCheck {
             tick(20);
             check(ChargePath.sight(p) == null, "sight through cover");
             block(6, Y+1, 11, Blocks.AIR);
-            tick(99);
+            p.setYRot(7);
+            check(ChargePath.sight(p) == subject, "near-edge aim ignored");
+            tick(50);
+            p.setYRot(40);
+            tick(5);
+            p.setYRot(0);
+            tick(105);
             ScopeMarks.broadcast(level, viewers);
             check(viewer.marks == null || viewer.marks.contacts().isEmpty(), "marked too early");
-            tick(1);
+            BayonetCharge.toggleLock(p);
             ScopeMarks.broadcast(level, viewers);
             check(viewer.marks != null && viewer.marks.contacts().getFirst().id() == subject.getId(), "missing shared mark");
             block(6, Y, 16, Blocks.STONE);
@@ -241,10 +248,11 @@ public final class BayonetCheck {
             check(last.phase() == HIT && last.point().equals(center) && !subject.isAlive(), "contact or center");
             check(xp && loot, "reward multipliers or equipment exclusion, XP=" + xp + ", loot=" + loot);
             tick(HIT_TIME);
-            check(last.phase() == IDLE && !p.hasEffect(MobEffects.SLOWNESS) && !p.hasEffect(MobEffects.WEAKNESS),
-                    "miss penalty on hit");
-            System.out.println("Verified charge contact, shared gaze, advancements, triple XP, double loot and equipment exclusion");
+            check(last.phase() == IDLE && p.getEffect(MobEffects.SLOWNESS).getDuration() == 180
+                    && p.getEffect(MobEffects.WEAKNESS).getDuration() == 600, "hit penalty");
+            System.out.println("Verified charge contact, Q lock, advancements, triple XP and single equipment drops");
         } finally {
+            ScopeMarks.clearSpot(level, subject);
             subject.discard();
             subject = null;
             p.setXRot(0);

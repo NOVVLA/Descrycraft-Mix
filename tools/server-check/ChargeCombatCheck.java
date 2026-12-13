@@ -23,6 +23,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
@@ -44,6 +45,7 @@ public final class ChargeCombatCheck {
     private static BlockPos protectedBlock;
     private final ServerPlayer p;
     private BayonetState state;
+    private BayonetEvent moment;
     private final HashMap<BlockPos, BlockState> keep = new HashMap<>();
 
     @SubscribeEvent
@@ -58,7 +60,10 @@ public final class ChargeCombatCheck {
                 CommonListenerCookie.createInitial(profile, false)) {
             @Override public boolean hasClientLoaded() { return true; }
             @Override public void send(Packet<?> packet) {
-                if (packet instanceof ClientboundCustomPayloadPacket data && data.payload() instanceof BayonetState value) state = value;
+                if (packet instanceof ClientboundCustomPayloadPacket data) {
+                    if (data.payload() instanceof BayonetState value) state = value;
+                    if (data.payload() instanceof BayonetEvent value) moment = value;
+                }
             }
         };
         p.setPos(12.5, 180, 8.5);
@@ -101,6 +106,18 @@ public final class ChargeCombatCheck {
     }
 
     private void softBlocks() {
+        p.setXRot(4);
+        var lockedTarget = EntityTypes.COW.create(p.level(), EntitySpawnReason.COMMAND);
+        lockedTarget.setPos(12.5, 180, 13);
+        p.level().addFreshEntity(lockedTarget);
+        BayonetCharge.toggleLock(p);
+        check(moment != null && moment.kind() == BayonetEvent.LOCKED
+                && moment.actor() == lockedTarget.getId(), "Q lock did not select nearby creature");
+        BayonetCharge.toggleLock(p);
+        check(moment.actor() == -1, "Q lock did not toggle off");
+        ScopeMarks.clearSpot(p.level(), lockedTarget);
+        lockedTarget.discard();
+        p.setXRot(0);
         for (int z = 8; z < 50; z++) block(179, z, Blocks.STONE);
         var obstacles = new net.minecraft.world.level.block.Block[]{Blocks.GLASS_PANE, Blocks.OAK_LEAVES, Blocks.COBWEB, Blocks.SUGAR_CANE};
         for (int i = 0; i < obstacles.length; i++) block(180, 9 + i * 2, obstacles[i]);
@@ -159,6 +176,9 @@ public final class ChargeCombatCheck {
         launch();
         tick(1);
         check(state.phase() == IDLE && p.getZ() == 8.5, "solid wall did not stop charge");
+        check(p.getEffect(net.minecraft.world.effect.MobEffects.SLOWNESS).getDuration() == 18 * 20
+                && p.getEffect(net.minecraft.world.effect.MobEffects.WEAKNESS).getDuration() == 60 * 20,
+                "miss penalty duration");
         block(180, 9, Blocks.AIR);
         block(181, 9, Blocks.AIR);
         enemy.discard();
@@ -192,6 +212,8 @@ public final class ChargeCombatCheck {
         var target = EntityTypes.ZOMBIE.create(p.level(), EntitySpawnReason.COMMAND);
         target.setPos(12.5, 180, 10.2);
         target.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD));
+        target.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        target.setDropChance(EquipmentSlot.FEET, 0);
         target.setNoAi(true);
         target.startUsingItem(InteractionHand.OFF_HAND);
         p.level().addFreshEntity(target);
@@ -204,6 +226,12 @@ public final class ChargeCombatCheck {
             for (int i = 0; i < 8 && state.phase() != HIT; i++) tick(1);
             check(state.phase() == HIT && !target.isAlive() && p.isAlive() && p.getHealth() == 1
                     && !LastCharge.pending(p) && !target.isUsingItem(), "close-range emergency strike or shield");
+            check(target.getItemBySlot(EquipmentSlot.FEET).isEmpty()
+                    && target.getDropChances().byEquipment(EquipmentSlot.FEET) == 0,
+                    "equipped gear not guaranteed to drop or chance not restored");
+            check(p.getEffect(net.minecraft.world.effect.MobEffects.SLOWNESS).getDuration() == 9 * 20
+                    && p.getEffect(net.minecraft.world.effect.MobEffects.WEAKNESS).getDuration() == 30 * 20,
+                    "hit penalty duration");
             check(server.tickRateManager().isFrozen(), "missing hit stop");
             now.addAndGet(100_000_000L);
             ChargeTime.tick(new ServerTickEvent.Pre(() -> true, server));

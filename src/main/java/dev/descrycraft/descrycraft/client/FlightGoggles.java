@@ -164,7 +164,7 @@ final class FlightGoggles {
             var entity = mc.level.getEntity(contact.id());
             if (entity == mc.player) continue;
             if (entity instanceof LivingEntity mob && mob.isAlive()) {
-                cloud.contact(mob.getBoundingBox().getCenter(), mob.getBbWidth(), mob.getBbHeight());
+                cloud.contact(PatrolScope.center(mob), mob.getBbWidth(), mob.getBbHeight());
             } else if (entity == null) {
                 cloud.contact(Vec3.atCenterOf(contact.pos()), .65F, 1.5F);
             }
@@ -207,8 +207,12 @@ final class FlightGoggles {
             Vec3 relative = point.subtract(camera.position());
             double depth = dot(relative, camera.forwardVector());
             if (depth < 0.15) return null;
-            int x = (int) Math.round(width * 0.5 - dot(relative, camera.leftVector()) * focal / depth);
-            int y = (int) Math.round(height * 0.5 - dot(relative, camera.upVector()) * focal / depth);
+            double sx = dot(relative, camera.leftVector()) / depth;
+            double sy = dot(relative, camera.upVector()) / depth;
+            double lens = PatrolScope.markerFocal(focal, sx, sy);
+            if (lens == 0) return null;
+            int x = (int) Math.round(width * 0.5 - sx * lens);
+            int y = (int) Math.round(height * 0.5 - sy * lens);
             return x < 0 || x >= width || y < 0 || y >= height ? null : new Pixel(x, y);
         }
     }

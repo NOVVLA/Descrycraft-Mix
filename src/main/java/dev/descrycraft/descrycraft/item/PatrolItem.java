@@ -4,6 +4,7 @@ import dev.descrycraft.descrycraft.registry.ModDataComponents;
 import dev.descrycraft.descrycraft.registry.ModItems;
 import dev.descrycraft.descrycraft.server.PatrolEvents;
 import dev.descrycraft.descrycraft.server.BayonetCharge;
+import dev.descrycraft.descrycraft.network.BayonetEvent;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,10 +19,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class PatrolItem extends Item {
-    public static final int RELOAD_TICKS = 15;
+    public static final int RELOAD_TICKS = 45;
     private static final Map<ServerPlayer, Long> NEXT = new WeakHashMap<>();
+    private record Reload(ItemStack rifle, int slot, int end, int count) {}
+    private static final Map<ServerPlayer, Reload> RELOADS = new WeakHashMap<>();
     public PatrolItem(Properties props) { super(props); }
 
     public static int rounds(ItemStack item) { return item.getOrDefault(ModDataComponents.ROUNDS.get(), 0); }
@@ -33,7 +38,7 @@ public final class PatrolItem extends Item {
 
     @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
-        if (player instanceof ServerPlayer owner && BayonetCharge.busy(owner)) return InteractionResult.FAIL;
+        if (player instanceof ServerPlayer owner && (BayonetCharge.busy(owner) || RELOADS.containsKey(owner))) return InteractionResult.FAIL;
         player.startUsingItem(hand);
         return InteractionResult.CONSUME;
     }
@@ -52,7 +57,39 @@ public final class PatrolItem extends Item {
     }
 
     public static boolean coolingDown(ServerPlayer player) {
-        return player.tickCount * 3L < NEXT.getOrDefault(player, 0L);
+        return RELOADS.containsKey(player) || player.tickCount * 3L < NEXT.getOrDefault(player, 0L);
+    }
+
+    private static int loadAmmo(ServerPlayer player, int limit, boolean consume) {
+        if (player.getAbilities().instabuild) return limit;
+        var inv = player.getInventory();
+        int count = 0;
+        for (int i = 0; i < inv.getContainerSize() && count < limit; i++) {
+            var ammo = inv.getItem(i);
+            if (!ammo.is(ModItems.AMMO.get())) continue;
+            int take = Math.min(ammo.getCount(), limit - count);
+            if (consume) ammo.shrink(take);
+            count += take;
+        }
+        return count;
+    }
+
+    public static void tickReload(ServerPlayer player) {
+        var reload = RELOADS.get(player);
+        if (reload == null) return;
+        if (!player.isAlive() || player.isSpectator() || player.getCamera() != player
+                || reload.slot() != player.getInventory().getSelectedSlot() || reload.rifle() != player.getMainHandItem()
+                || BayonetCharge.busy(player)) {
+            RELOADS.remove(player);
+            PacketDistributor.sendToPlayer(player, new BayonetEvent(BayonetEvent.RELOAD, reload.slot(), Vec3.ZERO));
+            return;
+        }
+        if (player.tickCount < reload.end()) return;
+        RELOADS.remove(player);
+        int count = rounds(reload.rifle());
+        int done = loadAmmo(player, Math.min(6 - count, reload.count()), true);
+        reload.rifle().set(ModDataComponents.ROUNDS.get(), count + done);
+        player.inventoryMenu.broadcastChanges();
     }
 
     public static void action(ServerPlayer player, boolean reload) {
@@ -62,22 +99,14 @@ public final class PatrolItem extends Item {
         var level = player.level();
         long now = player.tickCount * 3L;
         long next = NEXT.getOrDefault(player, now);
-        if (now < next || BayonetCharge.busy(player)) return;
+        if (now < next || RELOADS.containsKey(player) || BayonetCharge.busy(player)) return;
         int count = rounds(stack);
         if (reload) {
-            if (count == 6) return;
-            int added = player.getAbilities().instabuild ? 6 - count : 0;
-            var inv = player.getInventory();
-            for (int i = 0; i < inv.getContainerSize() && count + added < 6; i++) {
-                var ammo = inv.getItem(i);
-                if (!ammo.is(ModItems.AMMO.get())) continue;
-                int take = Math.min(ammo.getCount(), 6 - count - added);
-                ammo.shrink(take);
-                added += take;
-            }
+            int added = loadAmmo(player, 6 - count, false);
             if (added == 0) return;
-            stack.set(ModDataComponents.ROUNDS.get(), count + added);
-            NEXT.put(player, now + RELOAD_TICKS * 3L);
+            int slot = player.getInventory().getSelectedSlot();
+            RELOADS.put(player, new Reload(stack, slot, player.tickCount + RELOAD_TICKS, added));
+            PacketDistributor.sendToPlayer(player, new BayonetEvent(BayonetEvent.RELOAD, slot, new Vec3(added, 0, 0)));
             player.stopUsingItem();
             player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             level.playSound(null, player.blockPosition(), SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.PLAYERS, 1, 1.6F);

@@ -43,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public final class ModNetwork {
-    public static final String VERSION = "15";
+    public static final String VERSION = "16";
 
     private ModNetwork() {
     }
@@ -179,6 +179,8 @@ public final class ModNetwork {
         switch (payload.action()) {
             case DroneActionPayload.ACTION_BAYONET, DroneActionPayload.ACTION_WIND, DroneActionPayload.ACTION_RELEASE ->
                     dev.descrycraft.descrycraft.server.BayonetCharge.request(player, payload.action(), payload.droneId());
+            case DroneActionPayload.ACTION_LOCK_TARGET ->
+                    dev.descrycraft.descrycraft.server.BayonetCharge.toggleLock(player);
             case DroneActionPayload.ACTION_PATROL, DroneActionPayload.ACTION_RELOAD ->
                     dev.descrycraft.descrycraft.item.PatrolItem.action(player, payload.action() == DroneActionPayload.ACTION_RELOAD);
             case DroneActionPayload.ACTION_ENTER -> {

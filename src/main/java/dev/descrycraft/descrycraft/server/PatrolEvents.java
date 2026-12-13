@@ -7,8 +7,6 @@ import dev.descrycraft.descrycraft.item.PatrolItem;
 import dev.descrycraft.descrycraft.network.RackStatus;
 import java.util.*;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -24,12 +22,12 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 @EventBusSubscriber(modid = Descrycraft.MOD_ID)
 public final class PatrolEvents {
     private static final Map<ServerLevel, PatrolEvents> WORLDS = new WeakHashMap<>();
-    private static final DustParticleOptions GOLD = new DustParticleOptions(0xFFDC18, 1.7F);
     private final List<Trace> traces = new ArrayList<>();
     private final Map<UUID, BlockPos> listeners = new HashMap<>();
     private final Map<UUID, Boolean> scopes = new HashMap<>();
@@ -63,10 +61,18 @@ public final class PatrolEvents {
     }
 
     record Trace(UUID owner, Vec3 start, Vec3 origin, Vec3 speed, LivensRack anchor) {
+        // Sample the parabola from the initial velocity, without accumulating integration error.
+        Vec3 nextPoint() {
+            Vec3 flat = origin.add(speed);
+            double dx = flat.x - start.x, dz = flat.z - start.z;
+            double previous = origin.subtract(start).horizontalDistanceSqr();
+            return flat.add(0, -.00035 * (dx * dx + dz * dz - previous), 0);
+        }
+
         Trace step(ServerPlayer player) {
             if (!player.isAlive() || !owner.equals(player.getUUID())) return null;
             var level = player.level();
-            Vec3 end = origin.add(speed);
+            Vec3 end = nextPoint();
             if (!level.hasChunksAt(BlockPos.containing(origin), BlockPos.containing(end))
                     || !level.isInWorldBounds(BlockPos.containing(end))) return null;
             var block = level.clip(new ClipContext(origin, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
@@ -77,13 +83,17 @@ public final class PatrolEvents {
                 var cross = mob.getBoundingBox().inflate(0.04).clip(origin, stop);
                 if (cross.isPresent()) { stop = cross.get(); target = mob; }
             }
-            for (int n = 1; n <= 7; n++) {
-                Vec3 p = origin.lerp(stop, n / 7.0);
-                level.sendParticles(GOLD, p.x,p.y,p.z, 1,0,0,0,0);
+            // Count zero transmits the exact displacement, without Gaussian scatter.
+            Vec3 delta = stop.subtract(origin);
+            double skip = origin.equals(start) ? 2.5 : 0;
+            if (delta.length() > skip) {
+                Vec3 from = origin.add(delta.normalize().scale(skip));
+                Vec3 travel = stop.subtract(from);
+                level.sendParticles(Descrycraft.TRACER.get(), from.x, from.y, from.z,
+                        0, travel.x, travel.y, travel.z, 1);
             }
-            level.sendParticles(ParticleTypes.END_ROD, stop.x,stop.y,stop.z, 1,0,0,0,0);
             if (target == null && block.getType() == HitResult.Type.MISS)
-                return new Trace(owner, start, end, speed.scale(0.995).add(0,-0.035,0), anchor);
+                return new Trace(owner, start, end, speed, anchor);
             if (target != null && (!(target instanceof Player other) || player.canHarmPlayer(other))) {
                 double armor = target.getAttributeValue(Attributes.ARMOR);
                 target.hurtServer(level, level.damageSources().thrown(player, player),
@@ -108,6 +118,10 @@ public final class PatrolEvents {
 
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel server) WORLDS.remove(server);
+    }
+
+    @SubscribeEvent public static void tickPlayer(PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer player) PatrolItem.tickReload(player);
     }
 
     @SubscribeEvent public static void tick(LevelTickEvent.Post event) {

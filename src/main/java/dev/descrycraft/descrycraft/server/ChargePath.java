@@ -79,15 +79,27 @@ public final class ChargePath {
             if (!level.hasChunksAt(BlockPos.containing(area.getMinPosition()), BlockPos.containing(area.getMaxPosition()))) break;
             end = next;
         }
-        Vec3 stop = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player)).getLocation();
         LivingEntity seen = null;
-        for (var mob : level.getEntitiesOfClass(LivingEntity.class, new AABB(eye, stop).inflate(.25),
+        double best = Double.POSITIVE_INFINITY;
+        double range = end.distanceTo(eye);
+        for (var mob : level.getEntitiesOfClass(LivingEntity.class, new AABB(eye, end).inflate(1.1),
                 m -> m != player && m.isAlive() && !m.isSpectator() && !m.isInvisibleTo(player) && m.isPickable())) {
-            var hit = mob.getBoundingBox().clip(eye, stop);
-            if (hit.isPresent()) {
-                stop = hit.get();
-                seen = mob;
-            }
+            var box = mob.getBoundingBox();
+            double depth = box.getCenter().subtract(eye).dot(direction);
+            if (depth <= 0 || depth > range) continue;
+            var exact = box.clip(eye, end);
+            Vec3 aim = eye.add(direction.scale(depth));
+            Vec3 sample = exact.orElseGet(() -> new Vec3(Math.clamp(aim.x, box.minX, box.maxX),
+                    Math.clamp(aim.y, box.minY, box.maxY), Math.clamp(aim.z, box.minZ, box.maxZ)));
+            double offset = exact.isPresent() ? 0 : sample.distanceTo(aim);
+            double tolerance = Math.min(1, .18 + depth * .025);
+            double score = exact.isPresent() ? sample.distanceTo(eye) : 100 + offset / tolerance;
+            if (offset > tolerance || score >= best) continue;
+            // Test the actual surface, not the expanded aim region in front of a wall.
+            if (level.clip(new ClipContext(eye, sample, ClipContext.Block.OUTLINE,
+                    ClipContext.Fluid.NONE, player)).getType() != HitResult.Type.MISS) continue;
+            best = score;
+            seen = mob;
         }
         return seen;
     }

@@ -31,10 +31,13 @@ public final class LivensCheck {
             inv.setItem(0, new ItemStack(ModItems.PATROL.get()));
             inv.setItem(1, new ItemStack(ModItems.AMMO.get(), 9));
             PatrolItem.action(player, true);
+            check(PatrolItem.rounds(inv.getItem(0)) == 0 && inv.getItem(1).getCount() == 9, "reload started early");
+            player.tickCount += 44;
+            PatrolItem.tickReload(player);
+            check(PatrolItem.coolingDown(player) && PatrolItem.rounds(inv.getItem(0)) == 0, "reload delay");
+            player.tickCount++;
+            PatrolItem.tickReload(player);
             check(PatrolItem.rounds(inv.getItem(0)) == 6 && inv.getItem(1).getCount() == 3, "reload");
-            PatrolItem.action(player, false);
-            check(PatrolItem.rounds(inv.getItem(0)) == 6, "reload delay");
-            player.tickCount += 16;
             PatrolItem.action(player, false);
             PatrolItem.action(player, false);
             check(PatrolItem.rounds(inv.getItem(0)) == 5, "cadence");

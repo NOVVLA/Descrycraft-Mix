@@ -6,13 +6,19 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-final class ChargeEffects {
+public final class ChargeEffects {
+    public static final net.minecraft.util.context.ContextKey<Boolean> FADED =
+            new net.minecraft.util.context.ContextKey<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("descrycraft", "charge_faded"));
     private static long titleUntil, stopUntil;
     private static long personalUntil;
+    private static int focus = -1;
+    private static int locked = -1;
 
     static void clear() {
         titleUntil = stopUntil = 0;
         personalUntil = 0;
+        focus = -1;
+        locked = -1;
     }
 
     static void receive(BayonetEvent data, IPayloadContext context) {
@@ -23,6 +29,13 @@ final class ChargeEffects {
             if (player != null && player.getId() == data.actor()) personalUntil = titleUntil;
         } else if (data.kind() == BayonetEvent.IMPACT) {
             stopUntil = System.nanoTime() + 85_000_000L;
+        } else if (data.kind() == BayonetEvent.FOCUS) {
+            focus = data.actor();
+        } else if (data.kind() == BayonetEvent.LOCKED) {
+            locked = data.actor();
+            if (locked < 0) focus = -1;
+        } else if (data.kind() == BayonetEvent.RELOAD) {
+            PatrolOverlay.reloadStarted(data.actor(), (int) data.point().x);
         }
     }
 
@@ -34,6 +47,12 @@ final class ChargeEffects {
     static void launched() { personalUntil = 0; }
 
     static boolean stopped() { return System.nanoTime() < stopUntil; }
+    static boolean focused(int entityId) {
+        var mc = Minecraft.getInstance();
+        return focus >= 0 && focus != entityId && mc.player != null && BayonetOverlay.driven(mc.player)
+                && mc.level.getEntity(focus) != null;
+    }
+    static int locked() { return locked; }
 
     static void render(GuiGraphicsExtractor g) {
         if (System.nanoTime() >= titleUntil || Minecraft.getInstance().player == null) return;

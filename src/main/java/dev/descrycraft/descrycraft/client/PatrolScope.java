@@ -42,6 +42,32 @@ public final class PatrolScope {
     private static MappableRingBuffer background, overlay;
     private static float diameter, scale;
     private static boolean rendered, hand;
+    private static final float ZOOM = 4;
+    private static double hudRadius;
+
+    private static float lensDiameter(float hudFov) {
+        return (float) (PatrolView.RADIUS / (PatrolView.DEPTH * Math.tan(Math.toRadians(hudFov) / 2)));
+    }
+
+    // HUD extraction precedes lens compositing. Use the same camera state, not last frame's target.
+    static void prepareHud(int height) {
+        hudRadius = 0;
+        if (!PatrolOverlay.firstPerson() || PatrolOverlay.aim() < .94F) return;
+        var camera = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+        if (!camera.isPanoramicMode && camera.hudFov > 0) hudRadius = height * .5 * lensDiameter(camera.hudFov);
+    }
+
+    static double markerFocal(double focal, double x, double y) {
+        if (hudRadius == 0) return focal;
+        double distance = Math.hypot(x, y) * focal;
+        if (distance * ZOOM < hudRadius * .982) return focal * ZOOM;
+        return distance > hudRadius * 1.12 ? focal : 0;
+    }
+
+    static net.minecraft.world.phys.Vec3 center(net.minecraft.world.entity.LivingEntity entity) {
+        float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        return entity.getBoundingBox().getCenter().add(entity.getPosition(partial).subtract(entity.position()));
+    }
 
     public static boolean begin() {
         rendered = hand = false;
@@ -61,8 +87,8 @@ public final class PatrolScope {
         var main = renderer.mainRenderTarget();
         var camera = renderer.gameRenderState().levelRenderState.cameraRenderState;
         if (main.height < 1 || main.width < 1 || sampler == null) return;
-        diameter = (float) (PatrolView.RADIUS / (PatrolView.DEPTH * Math.tan(Math.toRadians(camera.hudFov) / 2)));
-        scale = 4 / diameter;
+        diameter = lensDiameter(camera.hudFov);
+        scale = ZOOM / diameter;
         int size = Math.clamp((int) Math.ceil(main.height * diameter), 128, 1024);
         if (lens == null || lens.width != size || lens.getColorTexture().getFormat() != main.getColorTexture().getFormat()) {
             release();

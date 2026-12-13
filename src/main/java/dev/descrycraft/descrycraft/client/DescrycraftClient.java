@@ -37,6 +37,7 @@ public final class DescrycraftClient {
 
     public DescrycraftClient(IEventBus modBus, ModContainer container) {
         modBus.addListener(DescrycraftClient::registerRenderers);
+        modBus.addListener(PatrolTracer::register);
         modBus.addListener(ScopeOverlay::register);
         modBus.addListener(DescrycraftClient::registerReloadListeners);
         modBus.addListener(DescrycraftClient::registerKeys);
@@ -126,6 +127,7 @@ public final class DescrycraftClient {
         event.register(KeyMappings.THROW);
         event.register(KeyMappings.RECALL);
         event.register(KeyMappings.BAYONET);
+        event.register(KeyMappings.LOCK_TARGET);
         event.register(KeyMappings.ROLL);
         event.register(KeyMappings.DETONATE);
         event.register(KeyMappings.MARK);

@@ -21,6 +21,10 @@ public final class KeyMappings {
             "key.descrycraft.mark", KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYBOARD, SDLScancode.SDL_SCANCODE_M, CATEGORY);
 
+    public static final KeyMapping LOCK_TARGET = new KeyMapping(
+            "key.descrycraft.lock_target", KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYBOARD, SDLScancode.SDL_SCANCODE_Q, CATEGORY);
+
     public static final KeyMapping FIT = new KeyMapping(
             "key.descrycraft.fit", KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYBOARD, SDLScancode.SDL_SCANCODE_B, CATEGORY);

@@ -38,31 +38,37 @@ final class PatrolView {
         float tick = mc.player.tickCount + event.getPartialTick();
         float t = PatrolOverlay.shot(tick);
         float r = PatrolOverlay.reload(tick);
-        float kick = ease(t / .65F) * ease((5.4F - t) / 4.75F);
+        float kick = 2 * ease(t / .65F) * ease((5.4F - t) / 4.75F);
         float shift = ease(r / .19F) * ease((1 - r) / .2F);
         float aim = PatrolOverlay.aim();
         float hip = 1 - Math.min(1, aim / .94F);
         float side = mc.player.getMainArm() == HumanoidArm.LEFT ? -1 : 1;
         float fit = BayonetOverlay.fittingTime(tick);
         float lift = BayonetOverlay.fitting() ? ease(fit / .24F) * ease((1 - fit) / .22F) : 0;
-        float rush = BayonetOverlay.rush(tick);
-        float thrust = BayonetOverlay.thrust(tick);
-        float sway = rush * (1 - thrust) * (float) Math.sin(tick * .92F);
+        float rush = BayonetOverlay.rush();
+        float thrust = BayonetOverlay.thrust();
+        float arc = 4 * rush * (1 - rush);
+        float sway = rush * (1 - thrust) * (float) Math.sin(System.nanoTime() / 55_000_000.0);
+        float carry = 1 - lift;
         var pose = event.getPoseStack();
         pose.pushPose();
         // Undo the vanilla bow swing and view bob. The eyepiece is the pivot of every pose.
         pose.setIdentity();
         pose.mulPose(mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.viewRotationMatrix.invert(new Matrix4f()));
-        pose.translate(side * hip * (.215F - .21F * shift - .22F * lift - .055F * rush - .13F * thrust + .014F * sway),
-                hip * (-.174F + .145F * shift + .019F * kick - .205F * lift - .025F * rush + .145F * thrust
-                        + .012F * sway * sway),
-                -DEPTH - .292F * hip - .076F * shift + .062F * kick * hip - .565F * lift + .103F * rush - .34F * thrust);
-        pose.rotateDegrees(Axis.YP, side * hip * (17 + 13 * shift - 16 * lift - 6 * rush - 7 * thrust));
-        pose.rotateDegrees(Axis.XP, hip * (9 - 17 * shift + 63 * lift - 2 * rush - 5 * thrust + sway) + kick * (2 + 6 * hip));
-        pose.rotateDegrees(Axis.ZP, side * hip * (-4 + 32 * shift + 16 * lift - 10 * rush + 27 * thrust));
+        // The tip stays near the sight line while the stock sweeps out and up.
+        float x = .215F - .21F * shift - .22F * lift + .03F * rush + .085F * arc - .135F * thrust;
+        float y = -.174F + .145F * shift + .019F * kick - .205F * lift + .516F * rush - .231F * thrust;
+        float z = -.292F * hip - .076F * shift + .062F * kick * hip - .565F * lift - .55F * rush - .32F * thrust;
+        pose.translate(side * hip * (x + .009F * sway), hip * (y + .009F * sway * sway), -DEPTH + z);
+        float yaw = 17 - 10 * carry + 13 * shift - 16 * lift + 4 * rush + 2 * arc - 4 * thrust;
+        float pitch = 9 - 6 * carry - 17 * shift + 63 * lift - 7 * rush + 3.5F * thrust + .38F * sway;
+        pose.rotateDegrees(Axis.YP, side * hip * yaw);
+        pose.rotateDegrees(Axis.XP, hip * pitch + kick * (2 + 6 * hip));
+        pose.rotateDegrees(Axis.ZP, side * hip * (-4 + 32 * shift + 16 * lift - 19 * rush + 12 * thrust));
         float size = 16 * UNIT * (1 - .265F * lift);
         pose.scale(size, size, size);
-        pose.translate(2.7F / 16, -1.73F / 16, -6.03F / 16);
+        float pivot = 1 + (side - 1) * hip;
+        pose.translate(2.7F * pivot / 16, -1.73F / 16, -6.03F / 16);
         draw(event, "body");
 
         if (BayonetOverlay.fitting() ? fit > .16F
