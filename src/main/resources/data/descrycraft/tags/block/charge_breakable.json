@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "#c:glass_panes",
+    "#minecraft:leaves",
+    "minecraft:cobweb",
+    "minecraft:sugar_cane"
+  ]
+}

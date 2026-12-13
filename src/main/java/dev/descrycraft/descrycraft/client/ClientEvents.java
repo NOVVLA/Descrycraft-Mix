@@ -11,6 +11,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.CalculatePlayerTurnEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
@@ -166,6 +167,7 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onClientTickPre(ClientTickEvent.Pre event) {
         ScopeOverlay.input();
+        BayonetOverlay.input();
         PatrolOverlay.input();
         DroneController.swallowUiKeys();
     }
@@ -189,6 +191,7 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onExtractLevelRenderState(ExtractLevelRenderStateEvent event) {
         DroneVisor.suppressPilotNausea(event.getRenderState());
+        BayonetOverlay.distort(event.getRenderState());
         DroneSignal.extract(event.getRenderState());
     }
 
@@ -207,10 +210,7 @@ public final class ClientEvents {
      */
     @SubscribeEvent
     public static void onComputeFov(ViewportEvent.ComputeFov event) {
-        if (PatrolOverlay.scoped()) {
-            event.setFOV((float) Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(event.getFOV()) / 2) / 4)));
-            return;
-        }
+        BayonetOverlay.fov(event);
         if (CameraScreen.live() != null) {
             event.setFOV((float) Math.toDegrees(2 * Math.atan(0.5)));
             return;
@@ -270,6 +270,7 @@ public final class ClientEvents {
         if (shakeRoll != 0.0F) {
             event.setRoll(event.getRoll() + shakeRoll);
         }
+        BayonetOverlay.angles(event);
     }
 
     /**
@@ -303,6 +304,7 @@ public final class ClientEvents {
         // 被探测警告画在最上层：它是"立刻看一眼"的信息，压在标记与面罩之上才不会被漏掉。
         DroneDetectWarning.render(event.getGuiGraphics());
         PatrolOverlay.render(event.getGuiGraphics());
+        ChargeEffects.render(event.getGuiGraphics());
     }
 
     /**
@@ -315,6 +317,9 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         PatrolOverlay.reset();
+        BayonetOverlay.clear();
+        ChargeEffects.clear();
+        PatrolScope.release();
         DroneMarkerOverlay.clear();
         ScopeOverlay.clear();
         FlightGoggles.clear();
@@ -325,9 +330,17 @@ public final class ClientEvents {
     public static void onRenderHand(RenderHandEvent event) {
         // The drone is flown from a first person camera, so the player's own arm and held item
         // must stay out of frame.
-        if (DroneController.isLinked() || CameraScreen.live() != null || PatrolOverlay.scoped()) {
+        if (DroneController.isLinked() || CameraScreen.live() != null) {
             event.setCanceled(true);
+        } else {
+            PatrolView.render(event);
         }
+    }
+
+    @SubscribeEvent
+    public static void onTurn(CalculatePlayerTurnEvent event) {
+        PatrolOverlay.turn(event);
+        BayonetOverlay.turn(event);
     }
 
     /**
@@ -337,7 +350,7 @@ public final class ClientEvents {
      */
     @SubscribeEvent
     public static void onInteractionKey(InputEvent.InteractionKeyMappingTriggered event) {
-        if (PatrolOverlay.held() && event.isAttack()) {
+        if (PatrolOverlay.held() && (event.isAttack() || BayonetOverlay.busy() && event.isUseItem())) {
             event.setCanceled(true);
             event.setSwingHand(false);
             return;
@@ -370,7 +383,7 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onRenderGuiLayer(RenderGuiLayerEvent.Pre event) {
-        if (PatrolOverlay.scoped() && VanillaGuiLayers.CROSSHAIR.equals(event.getName())) {
+        if (PatrolOverlay.firstPerson() && VanillaGuiLayers.CROSSHAIR.equals(event.getName())) {
             event.setCanceled(true);
             return;
         }

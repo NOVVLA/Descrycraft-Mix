@@ -13,6 +13,10 @@ public final class KeyMappings {
     public static final KeyMapping.Category CATEGORY =
             new KeyMapping.Category(Identifier.fromNamespaceAndPath(Descrycraft.MOD_ID, "drone"));
 
+    public static final KeyMapping BAYONET = new KeyMapping(
+            "key.descrycraft.bayonet", KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYBOARD, SDLScancode.SDL_SCANCODE_F, CATEGORY);
+
     public static final KeyMapping MARK = new KeyMapping(
             "key.descrycraft.mark", KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYBOARD, SDLScancode.SDL_SCANCODE_M, CATEGORY);

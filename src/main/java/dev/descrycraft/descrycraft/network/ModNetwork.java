@@ -43,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public final class ModNetwork {
-    public static final String VERSION = "13";
+    public static final String VERSION = "15";
 
     private ModNetwork() {
     }
@@ -78,6 +78,8 @@ public final class ModNetwork {
             registrar.playToClient(ScopePayload.TYPE, ScopePayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(ModelView.TYPE, ModelView.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(RackStatus.TYPE, RackStatus.STREAM_CODEC, ModNetwork::ignore);
+            registrar.playToClient(BayonetState.TYPE, BayonetState.STREAM_CODEC, ModNetwork::ignore);
+            registrar.playToClient(BayonetEvent.TYPE, BayonetEvent.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(GogglePayload.TYPE, GogglePayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(FleetPayload.TYPE, FleetPayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(FitProgress.TYPE, FitProgress.STREAM_CODEC, ModNetwork::ignore);
@@ -175,6 +177,8 @@ public final class ModNetwork {
         ServerLevel level = player.level();
 
         switch (payload.action()) {
+            case DroneActionPayload.ACTION_BAYONET, DroneActionPayload.ACTION_WIND, DroneActionPayload.ACTION_RELEASE ->
+                    dev.descrycraft.descrycraft.server.BayonetCharge.request(player, payload.action(), payload.droneId());
             case DroneActionPayload.ACTION_PATROL, DroneActionPayload.ACTION_RELOAD ->
                     dev.descrycraft.descrycraft.item.PatrolItem.action(player, payload.action() == DroneActionPayload.ACTION_RELOAD);
             case DroneActionPayload.ACTION_ENTER -> {

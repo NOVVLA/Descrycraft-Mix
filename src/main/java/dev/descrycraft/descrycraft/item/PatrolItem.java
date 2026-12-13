@@ -3,6 +3,7 @@ package dev.descrycraft.descrycraft.item;
 import dev.descrycraft.descrycraft.registry.ModDataComponents;
 import dev.descrycraft.descrycraft.registry.ModItems;
 import dev.descrycraft.descrycraft.server.PatrolEvents;
+import dev.descrycraft.descrycraft.server.BayonetCharge;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,6 +20,7 @@ import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
 
 public final class PatrolItem extends Item {
+    public static final int RELOAD_TICKS = 15;
     private static final Map<ServerPlayer, Long> NEXT = new WeakHashMap<>();
     public PatrolItem(Properties props) { super(props); }
 
@@ -31,12 +33,26 @@ public final class PatrolItem extends Item {
 
     @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (player instanceof ServerPlayer owner && BayonetCharge.busy(owner)) return InteractionResult.FAIL;
         player.startUsingItem(hand);
         return InteractionResult.CONSUME;
     }
 
     public static boolean aiming(Player player) {
         return player != null && player.isUsingItem() && player.getUseItem().is(ModItems.PATROL.get());
+    }
+
+    public static double hipSpread(Player player) {
+        return (fixed(player.getMainHandItem()) ? 1.15 : 1) * (!player.onGround() ? 0.065 : player.isSprinting() ? 0.055
+                : player.isCrouching() ? 0.016 : player.getKnownMovement().horizontalDistanceSqr() > 0.002 ? 0.04 : 0.026);
+    }
+
+    public static boolean fixed(ItemStack stack) {
+        return stack.is(ModItems.PATROL.get()) && stack.has(ModDataComponents.BAYONET.get());
+    }
+
+    public static boolean coolingDown(ServerPlayer player) {
+        return player.tickCount * 3L < NEXT.getOrDefault(player, 0L);
     }
 
     public static void action(ServerPlayer player, boolean reload) {
@@ -46,7 +62,7 @@ public final class PatrolItem extends Item {
         var level = player.level();
         long now = player.tickCount * 3L;
         long next = NEXT.getOrDefault(player, now);
-        if (now < next) return;
+        if (now < next || BayonetCharge.busy(player)) return;
         int count = rounds(stack);
         if (reload) {
             if (count == 6) return;
@@ -61,7 +77,7 @@ public final class PatrolItem extends Item {
             }
             if (added == 0) return;
             stack.set(ModDataComponents.ROUNDS.get(), count + added);
-            NEXT.put(player, now + 45);
+            NEXT.put(player, now + RELOAD_TICKS * 3L);
             player.stopUsingItem();
             player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             level.playSound(null, player.blockPosition(), SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.PLAYERS, 1, 1.6F);

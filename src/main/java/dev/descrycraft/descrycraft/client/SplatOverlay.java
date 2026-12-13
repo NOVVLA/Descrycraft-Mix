@@ -135,6 +135,23 @@ final class SplatOverlay {
                 new Point(b.x+x,b.y+y,0), new Point(b.x-x,b.y-y,0), color, false));
     }
 
+    void contact(Vec3 center, float width, float height) {
+        Point mid = project(center);
+        if (mid == null) return;
+        float w = Math.clamp(mid.scale * width * .56F, 4, view.width() * .4F);
+        float h = Math.clamp(mid.scale * height * .56F, 6, view.height() * .4F);
+        if (mid.x < -w || mid.x > view.width()+w || mid.y < -h || mid.y > view.height()+h) return;
+        int count = Math.clamp((int) (w+h), 14, 56);
+        for (int i = 0; i < count; i++) {
+            double angle = Math.PI * 2 * i / count;
+            float x = mid.x + (float) Math.cos(angle) * w;
+            float y = mid.y + (float) Math.sin(angle) * h;
+            float r = 2.5F + .45F * (float) Math.sin(.16 * tick + angle);
+            quads.add(new Quad(new Point(x-r,y-r,0), new Point(x-r,y+r,0),
+                    new Point(x+r,y+r,0), new Point(x+r,y-r,0), 0xECFFEA32, true));
+        }
+    }
+
     void submit(GuiGraphicsExtractor g) {
         if (!quads.isEmpty()) g.submitGuiElementRenderState(new Batch(
                 new ScreenRectangle(0, 0, view.width(), view.height()), List.copyOf(quads)));

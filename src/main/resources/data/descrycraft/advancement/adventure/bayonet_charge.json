@@ -1,0 +1,23 @@
+{
+  "parent": "descrycraft:adventure/fix_bayonet",
+  "display": {
+    "icon": {
+      "id": "descrycraft:patrol_rifle"
+    },
+    "title": {
+      "translate": "advancements.descrycraft.bayonet_charge.title"
+    },
+    "description": {
+      "translate": "advancements.descrycraft.bayonet_charge.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

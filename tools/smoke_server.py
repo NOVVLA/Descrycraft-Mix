@@ -62,11 +62,15 @@ def boot(commands):
         assert process.returncode == 0, f"Server exited with {process.returncode}"
         assert started, "Server never completed startup"
         text = "".join(log)
+        assert "Encountered an unexpected exception" not in text, "Server crashed during test"
         assert "Verified inventory bench" in text and "Verified goggle ground" in text, "Bench or goggles failed"
         assert "Verified Gaussian dependency" in text, "Gaussian splat checks did not complete"
         assert "Verified compute sessions" in text, "Compute module checks did not complete"
         assert "Verified FE compatibility" in text, "Power checks did not complete"
         assert "Verified Livens group" in text, "Livens checks did not complete"
+        assert "Verified full sprint, 40 ticks" in text, "Charge checks did not complete"
+        assert "Verified charge contact" in text, "Contact checks did not complete"
+        assert "Verified brush breaking" in text, "Charge combat checks did not complete"
         assert "Verified scope orders" in text, "Dispatch checks did not complete"
         assert "Verified camera shutter" in text, "Camera checks did not complete"
         assert "Verified periscope height" in text, "Periscope checks did not complete"
@@ -75,7 +79,6 @@ def boot(commands):
         assert "Verified stacked launch, sight, inventory, spacing and succession" in text, "Launch checks did not complete"
         assert "Verified impact, cover and smoke volume" in text, "Impact checks did not complete"
         assert "Verified smoke PvE" in text, "Smoke PvE checks did not complete"
-        assert "Encountered an unexpected exception" not in text, "Server crashed during test"
         assert "Error loading recipe" not in text, "A recipe failed to load"
         assert "Couldn't parse data file" not in text, "A data resource failed to load"
         return text
@@ -94,7 +97,7 @@ def main():
     RUN.mkdir(parents=True)
     (RUN / "eula.txt").write_text("eula=true\n")
     (RUN / "server.properties").write_text(
-        "online-mode=false\nserver-port=0\nlevel-type=minecraft:flat\n"
+        "online-mode=false\nserver-ip=127.0.0.1\nserver-port=0\nlevel-type=minecraft:flat\n"
         'generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},'
         '{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block",'
         '"height":1}],"biome":"minecraft:plains"}\n'

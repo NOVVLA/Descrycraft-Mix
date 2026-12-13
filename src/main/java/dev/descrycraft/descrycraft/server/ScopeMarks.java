@@ -72,9 +72,7 @@ public final class ScopeMarks {
                 seen = mob;
             }
             if (seen != null) {
-                marks.spotted.remove(seen.getUUID());
-                if (marks.spotted.size() == ScopePayload.LIMIT) marks.spotted.pollFirstEntry();
-                marks.spotted.put(seen.getUUID(), now + 600);
+                spot(level, seen);
                 result = "spotted";
             }
         } else if (hit.getType() == HitResult.Type.BLOCK && level.getWorldBorder().isWithinBounds(hit.getBlockPos())) {
@@ -85,6 +83,13 @@ public final class ScopeMarks {
             result = GogglePayload.worn(player) ? "marked" : "equip";
         }
         player.sendOverlayMessage(Component.translatable("scope.descrycraft." + result));
+    }
+
+    static void spot(ServerLevel level, LivingEntity seen) {
+        var marks = WORLDS.computeIfAbsent(level, ignored -> new ScopeMarks());
+        marks.spotted.remove(seen.getUUID());
+        if (marks.spotted.size() == ScopePayload.LIMIT) marks.spotted.pollFirstEntry();
+        marks.spotted.put(seen.getUUID(), level.getGameTime() + 600);
     }
 
     @SubscribeEvent

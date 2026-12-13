@@ -1,0 +1,23 @@
+{
+  "textures": {
+    "blue": "descrycraft:item/patrol/blue",
+    "brass": "descrycraft:item/patrol/brass",
+    "edge": "descrycraft:item/patrol/edge",
+    "nickel": "descrycraft:item/patrol/nickel",
+    "walnut": "descrycraft:item/patrol/walnut",
+    "particle": "descrycraft:item/patrol/blue"
+  },
+  "display": {},
+  "elements": [
+    {"name":"grip","faces":{"west":{"texture":"#walnut","uv":[0,0,16,16]},"east":{"texture":"#walnut","uv":[0,0,16,16]},"north":{"texture":"#walnut","uv":[0,0,16,16]},"south":{"texture":"#walnut","uv":[0,0,16,16]},"up":{"texture":"#walnut","uv":[0,0,16,16],"rotation":90},"down":{"texture":"#walnut","uv":[0,0,16,16],"rotation":90}},"from":[7.68,7.64,8.16],"to":[8.32,8.36,12.55]},
+    {"name":"spine","faces":{"west":{"texture":"#blue","uv":[0,0,16,16]},"east":{"texture":"#blue","uv":[0,0,16,16]},"north":{"texture":"#blue","uv":[0,0,16,16]},"south":{"texture":"#blue","uv":[0,0,16,16]},"up":{"texture":"#blue","uv":[0,0,16,16],"rotation":90},"down":{"texture":"#blue","uv":[0,0,16,16],"rotation":90}},"from":[7.82,8.36,8.16],"to":[8.18,8.52,12.54]},
+    {"name":"pommel","faces":{"west":{"texture":"#blue","uv":[0,0,16,16]},"east":{"texture":"#blue","uv":[0,0,16,16]},"north":{"texture":"#blue","uv":[0,0,16,16]},"south":{"texture":"#blue","uv":[0,0,16,16]},"up":{"texture":"#blue","uv":[0,0,16,16],"rotation":90},"down":{"texture":"#blue","uv":[0,0,16,16],"rotation":90}},"from":[7.55,7.55,12.55],"to":[8.45,8.73,13.22]},
+    {"name":"rivet","faces":{"west":{"texture":"#brass","uv":[0,0,16,16]},"east":{"texture":"#brass","uv":[0,0,16,16]},"north":{"texture":"#brass","uv":[0,0,16,16]},"south":{"texture":"#brass","uv":[0,0,16,16]},"up":{"texture":"#brass","uv":[0,0,16,16],"rotation":90},"down":{"texture":"#brass","uv":[0,0,16,16],"rotation":90}},"from":[7.61,7.85,9],"to":[8.39,8.14,9.23]},
+    {"name":"rivet","faces":{"west":{"texture":"#brass","uv":[0,0,16,16]},"east":{"texture":"#brass","uv":[0,0,16,16]},"north":{"texture":"#brass","uv":[0,0,16,16]},"south":{"texture":"#brass","uv":[0,0,16,16]},"up":{"texture":"#brass","uv":[0,0,16,16],"rotation":90},"down":{"texture":"#brass","uv":[0,0,16,16],"rotation":90}},"from":[7.61,7.85,11.59],"to":[8.39,8.14,11.82]},
+    {"name":"quillon","faces":{"west":{"texture":"#edge","uv":[0,0,16,16]},"east":{"texture":"#edge","uv":[0,0,16,16]},"north":{"texture":"#edge","uv":[0,0,16,16]},"south":{"texture":"#edge","uv":[0,0,16,16]},"up":{"texture":"#edge","uv":[0,0,16,16],"rotation":90},"down":{"texture":"#edge","uv":[0,0,16,16],"rotation":90}},"from":[7.6,6.92,7.74],"to":[8.4,9.26,8.16]},
+    {"name":"edge","faces":{"west":{"texture":"#nickel","uv":[0,0,16,16]},"east":{"texture":"#nickel","uv":[0,0,16,16]},"north":{"texture":"#nickel","uv":[0,0,16,16]},"south":{"texture":"#nickel","uv":[0,0,16,16]},"up":{"texture":"#nickel","uv":[0,0,16,16],"rotation":90},"down":{"texture":"#nickel","uv":[0,0,16,16],"rotation":90}},"from":[7.87,7.57,-3.9],"to":[8.13,8.43,7.74]},
+    {"name":"fuller","faces":{"west":{"texture":"#edge","uv":[0,0,16,16]},"east":{"texture":"#edge","uv":[0,0,16,16]},"north":{"texture":"#edge","uv":[0,0,16,16]},"south":{"texture":"#edge","uv":[0,0,16,16]},"up":{"texture":"#edge","uv":[0,0,16,16],"rotation":90},"down":{"texture":"#edge","uv":[0,0,16,16],"rotation":90}},"from":[7.83,8.03,-3.1],"to":[8.17,8.32,6.96]},
+    {"name":"point","faces":{"west":{"texture":"#nickel","uv":[0,0,16,16]},"east":{"texture":"#nickel","uv":[0,0,16,16]},"north":{"texture":"#nickel","uv":[0,0,16,16]},"south":{"texture":"#nickel","uv":[0,0,16,16]},"up":{"texture":"#nickel","uv":[0,0,16,16],"rotation":90},"down":{"texture":"#nickel","uv":[0,0,16,16],"rotation":90}},"from":[7.89,7.79,-4.74],"to":[8.11,8.43,-3.9]},
+    {"name":"tip","faces":{"west":{"texture":"#nickel","uv":[0,0,16,16]},"east":{"texture":"#nickel","uv":[0,0,16,16]},"north":{"texture":"#nickel","uv":[0,0,16,16]},"south":{"texture":"#nickel","uv":[0,0,16,16]},"up":{"texture":"#nickel","uv":[0,0,16,16],"rotation":90},"down":{"texture":"#nickel","uv":[0,0,16,16],"rotation":90}},"from":[7.92,8.05,-5.59],"to":[8.08,8.43,-4.74]}
+  ]
+}

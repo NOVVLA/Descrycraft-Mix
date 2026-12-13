@@ -9,6 +9,9 @@ import net.minecraft.world.phys.Vec3;
 
 public final class PatrolCheck {
     public static Vec3 hit(ServerPlayer player, LivensRack rack) {
+        if (PatrolEvents.damage(0) != 50 || PatrolEvents.damage(40) != 50 || PatrolEvents.damage(60) != 46.875F
+                || PatrolEvents.damage(80) != 43.75F || PatrolEvents.damage(180) != 43.75F)
+            throw new AssertionError("Patrol falloff");
         var level = player.level();
         var switchPos = rack.getBlockPos().west();
         var wall = BlockPos.containing(player.getEyePosition()).south(3);
@@ -19,6 +22,12 @@ public final class PatrolCheck {
             player.setYHeadRot(0);
             player.setXRot(0);
             player.setDeltaMovement(Vec3.ZERO);
+            var hip = PatrolEvents.start(player, false);
+            var aimed = PatrolEvents.start(player, true);
+            if (hip.anchor() != null || Math.abs(hip.speed().length() - 4.5) > 1e-6
+                    || hip.speed().equals(aimed.speed()) || !aimed.start().equals(player.getEyePosition())
+                    || aimed.speed().distanceToSqr(player.getViewVector(1).scale(4.5)) > 1e-12)
+                throw new AssertionError("Patrol spread or scoped trajectory");
             level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
             var interrupted = PatrolEvents.start(player, true);
             level.removeBlock(switchPos, false);

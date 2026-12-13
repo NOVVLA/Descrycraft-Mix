@@ -1,0 +1,23 @@
+{
+  "parent": "minecraft:adventure/root",
+  "display": {
+    "icon": {
+      "id": "descrycraft:s22_bayonet"
+    },
+    "title": {
+      "translate": "advancements.descrycraft.fix_bayonet.title"
+    },
+    "description": {
+      "translate": "advancements.descrycraft.fix_bayonet.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

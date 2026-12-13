@@ -46,6 +46,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.LAUNCH_BOX.get());
                         output.accept(ModItems.LIVENS.get());
                         output.accept(ModItems.PATROL.get());
+                        output.accept(ModItems.BAYONET.get());
                         output.accept(ModItems.AMMO.get());
                         output.accept(ModItems.SURVEY.get());
                         output.accept(ModItems.GAUSSIAN_MODULE.get());

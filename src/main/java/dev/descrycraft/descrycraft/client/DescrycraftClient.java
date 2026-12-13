@@ -10,6 +10,8 @@ import dev.descrycraft.descrycraft.network.FleetPayload;
 import dev.descrycraft.descrycraft.network.ScopePayload;
 import dev.descrycraft.descrycraft.network.ModelView;
 import dev.descrycraft.descrycraft.network.RackStatus;
+import dev.descrycraft.descrycraft.network.BayonetState;
+import dev.descrycraft.descrycraft.network.BayonetEvent;
 import dev.descrycraft.descrycraft.network.GogglePayload;
 import dev.descrycraft.descrycraft.network.SmokePayload;
 import dev.descrycraft.descrycraft.network.DroneScanPayload;
@@ -98,6 +100,7 @@ public final class DescrycraftClient {
 
     private static void registerPipelines(RegisterRenderPipelinesEvent event) {
         event.registerPipeline(DroneSignal.PIPELINE);
+        event.registerPipeline(PatrolScope.PIPELINE);
         event.registerPipeline(DroneNoise.PIPELINE);
         event.registerPipeline(SplatOverlay.PIPELINE);
     }
@@ -122,6 +125,7 @@ public final class DescrycraftClient {
         event.register(KeyMappings.FIT);
         event.register(KeyMappings.THROW);
         event.register(KeyMappings.RECALL);
+        event.register(KeyMappings.BAYONET);
         event.register(KeyMappings.ROLL);
         event.register(KeyMappings.DETONATE);
         event.register(KeyMappings.MARK);
@@ -139,6 +143,8 @@ public final class DescrycraftClient {
                 .playToClient(ScopePayload.TYPE, ScopePayload.STREAM_CODEC, ScopeOverlay::receive)
                 .playToClient(ModelView.TYPE, ModelView.STREAM_CODEC, ModelOverlay::receive)
                 .playToClient(RackStatus.TYPE, RackStatus.STREAM_CODEC, PatrolOverlay::receive)
+                .playToClient(BayonetState.TYPE, BayonetState.STREAM_CODEC, BayonetOverlay::receive)
+                .playToClient(BayonetEvent.TYPE, BayonetEvent.STREAM_CODEC, ChargeEffects::receive)
                 .playToClient(GogglePayload.TYPE, GogglePayload.STREAM_CODEC, FlightGoggles::receive)
                 .playToClient(FleetPayload.TYPE, FleetPayload.STREAM_CODEC, FleetScreen::open)
                 .playToClient(FitProgress.TYPE, FitProgress.STREAM_CODEC, FittingAnimation::receive)

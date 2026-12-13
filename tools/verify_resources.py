@@ -1,6 +1,7 @@
 """Check the 26.3 recipe, item-display and workbench mining resources."""
 
 import json
+from itertools import combinations
 from pathlib import Path
 import re
 
@@ -8,6 +9,19 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = ROOT / "src/main/resources"
 ASSETS = RESOURCES / "assets/descrycraft"
+
+
+def check_rack(mesh):
+    planes = {"west": (0, "from"), "east": (0, "to"), "down": (1, "from"),
+              "up": (1, "to"), "north": (2, "from"), "south": (2, "to")}
+    for a, b in combinations(mesh["elements"], 2):
+        if a.get("rotation") != b.get("rotation"):
+            continue
+        for face in a["faces"].keys() & b["faces"].keys():
+            axis, edge = planes[face]
+            if a[edge][axis] == b[edge][axis]:
+                assert any(max(a["from"][i], b["from"][i]) >= min(a["to"][i], b["to"][i])
+                           for i in range(3) if i != axis), (a["name"], b["name"], face)
 
 
 def main():
@@ -19,6 +33,10 @@ def main():
     for name in sorted(items):
         definition = json.loads((ASSETS / "items" / f"{name}.json").read_text())
         display = definition["model"]
+        if name == "patrol_rifle":
+            assert display["property"] == "minecraft:has_component" and display["component"] == "descrycraft:bayonet"
+            assert display["on_true"]["model"] == "descrycraft:item/patrol_fixed"
+            display = display["on_false"]
         if name in ("attack_drone", "recon_drone"):
             assert display["type"] == "minecraft:select"
             assert display["property"] == "minecraft:display_context"
@@ -86,11 +104,25 @@ def main():
         for loaded, model_name in (("true", "livens_loaded"), ("false", "livens_rack")):
             variant = rack[f"facing={facing},loaded={loaded}"]
             assert variant["model"] == f"descrycraft:block/{model_name}" and variant["y"] == 90 * i
-    for path in ("block/livens_loaded", "block/livens_rack", "item/patrol_rifle", "item/committee_ammo"):
+    for path in ("block/livens_loaded", "block/livens_rack", "item/patrol_rifle", "item/committee_ammo",
+                 "item/patrol_body", "item/patrol_bolt", "item/patrol_case", "item/patrol_round",
+                 "item/patrol_bayonet", "item/patrol_fixed"):
         mesh = json.loads((ASSETS / "models" / f"{path}.json").read_text())
+        if path.startswith("block/livens_"):
+            check_rack(mesh)
+        if path.startswith("item/patrol_"):
+            definition = json.loads((ASSETS / "items" / f"{path[5:]}.json").read_text())
+            base = definition["model"]
+            assert base.get("on_false", base)["model"] == "descrycraft:" + path
+            for texture in mesh["textures"].values():
+                assert (ASSETS / "textures" / (texture.split(":")[1] + ".png")).is_file()
         for part in mesh["elements"]:
             assert all(-16 <= a < b <= 32 for a, b in zip(part["from"], part["to"])), part
             assert all(face["texture"].removeprefix("#") in mesh["textures"] for face in part["faces"].values())
+    assert (ASSETS / "textures/item/s22_bayonet.png").is_file()
+    for name in ("fix_bayonet", "bayonet_charge"):
+        advancement = json.loads((RESOURCES / f"data/descrycraft/advancement/adventure/{name}.json").read_text())
+        assert advancement["criteria"]["done"]["trigger"] == "minecraft:impossible"
     assert "descrycraft:server" in tag["values"]
     assert json.loads((ASSETS / "blockstates/server.json").read_text())["variants"][""]["model"] == "descrycraft:block/server"
     assert (RESOURCES / "data/descrycraft/loot_table/blocks/server.json").is_file()

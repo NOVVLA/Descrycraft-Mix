@@ -21,6 +21,8 @@ public final class ModItems {
     public static final DeferredItem<PatrolItem> PATROL = ITEMS.registerItem("patrol_rifle", PatrolItem::new,
             () -> new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> AMMO = ITEMS.registerSimpleItem("committee_ammo");
+    public static final DeferredItem<Item> BAYONET = ITEMS.registerSimpleItem("s22_bayonet",
+            () -> new Item.Properties().stacksTo(1));
 
     public static final DeferredItem<BlockItem> SERVER = ITEMS.registerSimpleBlockItem("server", ModBlocks.SERVER);
     public static final DeferredItem<DroneModuleItem> COMPUTE_MODULE = ITEMS.registerItem("compute_module",

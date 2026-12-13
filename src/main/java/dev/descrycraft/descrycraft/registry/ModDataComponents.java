@@ -85,6 +85,10 @@ public final class ModDataComponents {
                     .persistent(SurfaceSurvey.Log.CODEC)
                     .networkSynchronized(ByteBufCodecs.fromCodec(SurfaceSurvey.Log.CODEC)).build());
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemStackTemplate>> BAYONET =
+            DATA_COMPONENTS.register("bayonet", () -> DataComponentType.<ItemStackTemplate>builder()
+                    .persistent(ItemStackTemplate.CODEC).networkSynchronized(ItemStackTemplate.STREAM_CODEC).build());
+
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> ROUNDS =
             DATA_COMPONENTS.register("rounds", () -> DataComponentType.<Integer>builder()
                     .persistent(Codec.intRange(0, 6)).networkSynchronized(ByteBufCodecs.VAR_INT).build());

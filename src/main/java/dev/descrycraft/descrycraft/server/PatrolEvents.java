@@ -42,12 +42,27 @@ public final class PatrolEvents {
     }
 
     static Trace start(ServerPlayer player, boolean scoped) {
-        var v = player.getViewVector(1).scale(4.5).add(player.getDeltaMovement().scale(0.35));
+        var direction = player.getViewVector(1);
+        if (!scoped) {
+            var random = player.getRandom();
+            double angle = random.nextDouble() * 2 * Math.PI;
+            double spread = Math.sqrt(random.nextDouble()) * PatrolItem.hipSpread(player);
+            var side = Vec3.directionFromRotation(0, player.getViewYRot(1) + 90);
+            direction = direction.add(side.scale(Math.cos(angle) * spread))
+                    .add(direction.cross(side).scale(Math.sin(angle) * spread)).normalize();
+        }
+        var v = direction.scale(4.5).add(player.getDeltaMovement().scale(0.35));
         var racks = scoped ? LivensRack.unlocked(player) : List.<LivensRack>of();
-        return new Trace(player.getUUID(), player.getEyePosition(), v, racks.isEmpty() ? null : racks.getFirst());
+        var start = player.getEyePosition();
+        return new Trace(player.getUUID(), start, start, v, racks.isEmpty() ? null : racks.getFirst());
     }
 
-    record Trace(UUID owner, Vec3 origin, Vec3 speed, LivensRack anchor) {
+    static float damage(double distance) {
+        // BF1 M1916 (post-update): 40 -> 35 between 40 and 80 game units.
+        return (float) (50 * (1 - 0.125 * Math.clamp((distance - 40) / 40, 0, 1)));
+    }
+
+    record Trace(UUID owner, Vec3 start, Vec3 origin, Vec3 speed, LivensRack anchor) {
         Trace step(ServerPlayer player) {
             if (!player.isAlive() || !owner.equals(player.getUUID())) return null;
             var level = player.level();
@@ -68,10 +83,11 @@ public final class PatrolEvents {
             }
             level.sendParticles(ParticleTypes.END_ROD, stop.x,stop.y,stop.z, 1,0,0,0,0);
             if (target == null && block.getType() == HitResult.Type.MISS)
-                return new Trace(owner, end, speed.scale(0.995).add(0,-0.035,0), anchor);
+                return new Trace(owner, start, end, speed.scale(0.995).add(0,-0.035,0), anchor);
             if (target != null && (!(target instanceof Player other) || player.canHarmPlayer(other))) {
                 double armor = target.getAttributeValue(Attributes.ARMOR);
-                target.hurtServer(level, level.damageSources().thrown(player, player), (float) (50 * Math.max(0.2, 1 - armor * 0.035)));
+                target.hurtServer(level, level.damageSources().thrown(player, player),
+                        (float) (damage(start.distanceTo(stop)) * Math.max(0.2, 1 - armor * 0.035)));
             }
             if (anchor != null && !anchor.isRemoved() && LivensRack.unlocked(player).contains(anchor)) {
                 BlockPos pos = target == null ? block.getBlockPos().relative(block.getDirection()) : BlockPos.containing(stop);

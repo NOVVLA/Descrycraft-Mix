@@ -1,6 +1,7 @@
 package dev.descrycraft.descrycraft.mixin;
 
 import dev.descrycraft.descrycraft.client.CameraScreen;
+import dev.descrycraft.descrycraft.client.BayonetOverlay;
 import dev.descrycraft.descrycraft.item.PeriscopeItem;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -21,6 +22,10 @@ abstract class PeriscopeCameraMixin {
     private void descrycraft$raise(float partial, CallbackInfo ci) {
         var camera = (Camera) (Object) this;
         var player = Minecraft.getInstance().player;
+        if (player != null && camera.entity() == player && !camera.isDetached() && BayonetOverlay.driven(player)) {
+            setPosition(BayonetOverlay.smoothCamera(camera.position(), partial));
+            return;
+        }
         var live = CameraScreen.live();
         if (live != null && camera.entity() == player) {
             var facing = live.facing();

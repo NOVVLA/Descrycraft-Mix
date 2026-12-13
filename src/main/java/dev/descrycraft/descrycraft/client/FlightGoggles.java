@@ -160,6 +160,15 @@ final class FlightGoggles {
                 g.fill(p.x, p.y, p.x + 1, p.y + 1, alpha << 24 | color);
             }
         }
+        for (var contact : ScopeOverlay.contacts()) {
+            var entity = mc.level.getEntity(contact.id());
+            if (entity == mc.player) continue;
+            if (entity instanceof LivingEntity mob && mob.isAlive()) {
+                cloud.contact(mob.getBoundingBox().getCenter(), mob.getBbWidth(), mob.getBbHeight());
+            } else if (entity == null) {
+                cloud.contact(Vec3.atCenterOf(contact.pos()), .65F, 1.5F);
+            }
+        }
         cloud.submit(g);
         if (focus == null && !ScopeOverlay.any()) return;
         for (var trail : tracks.values()) drawTrack(g, view, trail);

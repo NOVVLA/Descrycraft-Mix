@@ -409,7 +409,7 @@ public final class DroneHud {
      *
      * <p>Drawn under the frame and the readouts, like the snow. The instruments stay crisp.
      */
-    private static void drawChargeStreaks(GuiGraphicsExtractor graphics, int width, int height, long millis,
+    static void drawChargeStreaks(GuiGraphicsExtractor graphics, int width, int height, long millis,
                                           double intensity) {
         if (intensity <= 0.02D) {
             return;
