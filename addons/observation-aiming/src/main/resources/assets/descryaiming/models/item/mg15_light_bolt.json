@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"metal": "minecraft:block/iron_block", "dark": "minecraft:block/deepslate_tiles", "brass": "minecraft:block/raw_copper_block"},
+  "elements": [
+    {"from":[4,8,5],"to":[8,10,12],"faces":{"north":{"texture":"#dark"},"south":{"texture":"#metal"},"east":{"texture":"#dark"},"west":{"texture":"#brass"},"up":{"texture":"#metal"},"down":{"texture":"#dark"}}}
+  ]
+}

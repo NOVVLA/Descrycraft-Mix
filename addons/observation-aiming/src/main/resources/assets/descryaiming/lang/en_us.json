@@ -1,0 +1,15 @@
+{
+  "itemGroup.descryaiming": "Descrycraft - Observation and Aiming",
+  "block.descryaiming.mg15n_a_trench": "MG15N.a (Emplacement)",
+  "block.descryaiming.mg15_ammo_box": "MG15 Ammunition Box",
+  "block.descryaiming.mg15_loose_belt": "Loose Ammunition Belt",
+  "item.descryaiming.mg15n_a_light": "MG15N.a (Lightened)",
+  "item.descryaiming.mg15_100_round_belt": "100-Round Belt",
+  "item.descryaiming.mg15_assault_drum": "Assault Drum (Empty)",
+  "item.descryaiming.no_belt": "No 100-round belt in inventory",
+  "item.descryaiming.drum_loaded": "Belt transferred to assault drum",
+  "item.descryaiming.drum_empty": "Transfer a belt into this drum first",
+  "item.descryaiming.drum_already": "The gun still has ammunition",
+  "item.descryaiming.no_drum": "Install an assault drum first",
+  "scope.descryaiming.trench": "MG15N.a Emplacement Optic / 4x"
+}

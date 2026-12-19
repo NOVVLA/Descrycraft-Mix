@@ -24,7 +24,7 @@ void main() {
     vec3 ring = mix(vec3(0.69, 0.51, 0.27), vec3(1.0, 0.16, 0.09), State.y);
     vec3 surface = mix(scene, vec3(0.022, 0.035, 0.043), smoothstep(0.7, 1.0, r) * 0.68);
     float crosshair = min(abs(pixels.x), abs(pixels.y));
-    surface = mix(surface, vec3(0.02), 1.0 - smoothstep(0.45, 1.15, crosshair));
+    if (State.w < 0.5) surface = mix(surface, vec3(0.02), 1.0 - smoothstep(0.45, 1.15, crosshair));
     surface = mix(surface, steel, smoothstep(0.982, 0.995, r));
     surface = mix(surface, ring, smoothstep(1.01, 1.02, r) * (1.0 - smoothstep(1.045, 1.055, r)));
     fragColor = vec4(surface, 1.0);

@@ -5,13 +5,17 @@ import dev.descrycraft.descrycraft.camera.Photograph.Basis;
 import dev.descrycraft.descrycraft.camera.Photograph.Plate;
 import dev.descrycraft.descrycraft.camera.Photograph.Subject;
 import dev.descrycraft.descrycraft.network.CameraAlbum;
+import dev.descrycraft.descrycraft.firecontrol.FireControlEndpoint;
+import dev.descrycraft.descrycraft.firecontrol.FireControlRegistry;
 import dev.descrycraft.descrycraft.registry.ModBlocks;
 import dev.descrycraft.descrycraft.registry.ModDataComponents;
 import dev.descrycraft.descrycraft.registry.ModItems;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -52,9 +56,16 @@ public final class FieldCamera extends dev.descrycraft.descrycraft.power.Powered
     private final boolean copper;
     private final List<Photograph> shots = new ArrayList<>();
     private final Set<UUID> inside = new HashSet<>();
-    private final Set<UUID> viewers = new HashSet<>();
+    private record View(List<BlockPos> lenses, boolean control, List<FireControlEndpoint> weapons) {
+        static View of(ServerPlayer player, List<BlockPos> lenses) {
+            return new View(lenses, FireControlRegistry.enabled(player, lenses), FireControlRegistry.discover(player, lenses));
+        }
+    }
+    private final Map<UUID, View> viewers = new HashMap<>();
+    private long nextShot;
     private Plate plate = Plate.NEW;
     private long started = -1;
+    private CameraArray.Mount mount;
 
     public FieldCamera(BlockPos pos, BlockState state) {
         super(ModBlocks.CAMERA_ENTITY.get(), pos, state);
@@ -71,26 +82,69 @@ public final class FieldCamera extends dev.descrycraft.descrycraft.power.Powered
 
     public List<Photograph> album() { return List.copyOf(shots); }
 
-    void open(ServerPlayer viewer, Direction front) {
+    CameraArray.Mount mount() { return mount; }
+
+    void installArm(CameraArray.Mount next) {
+        if (next.equals(mount)) return;
+        mount = next;
+        setChanged();
+    }
+
+    void open(ServerPlayer viewer, Direction front, List<BlockPos> lenses) {
         if (!copper && !ready(8)) {
             dev.descrycraft.descrycraft.power.Power.warn(viewer);
             return;
         }
-        viewers.add(viewer.getUUID());
-        PacketDistributor.sendToPlayer(viewer, new CameraAlbum(worldPosition, front, album(), false));
+        var view = View.of(viewer, lenses);
+        viewers.put(viewer.getUUID(), view);
+        PacketDistributor.sendToPlayer(viewer, new CameraAlbum(worldPosition, front, album(), false, lenses,
+                view.control, view.weapons));
     }
 
     public void close(ServerPlayer viewer) { viewers.remove(viewer.getUUID()); }
 
+    public boolean fire(ServerPlayer player, FireControlEndpoint endpoint, BlockPos lens, Vec3 target) {
+        var view = viewers.get(player.getUUID());
+        if (view == null || !view.control || player.level() != level || !player.isAlive() || player.isSpectator()
+                || player.getCamera() != player || !player.isWithinBlockInteractionRange(worldPosition, .5)
+                || !ready(8) || isRemoved() || !(level instanceof ServerLevel server)
+                || server.getGameTime() < nextShot || view.weapons.stream().noneMatch(endpoint::sameGun)
+                || !Double.isFinite(target.lengthSqr())) return false;
+        nextShot = server.getGameTime() + 1;
+        var front = getBlockState().getValue(FieldCameraBlock.FACING);
+        var current = CameraArray.find(server, worldPosition, front);
+        if (!current.equals(view.lenses) || !current.contains(lens)
+                || current.size() == 1 && !FieldCameraBlock.behind(player.getEyePosition(), worldPosition, front)) return false;
+        var basis = Basis.of(front);
+        Vec3 eye = Vec3.atCenterOf(lens).add(basis.forward().scale(.53));
+        Vec3 delta = target.subtract(eye);
+        Vec3 local = basis.local(delta);
+        if (local.z <= .01 || Math.abs(local.y) > .501 * local.z || Math.abs(local.x) > 2 * local.z
+                || delta.lengthSqr() > Rangefinder.RANGE * Rangefinder.RANGE + 1
+                || !server.hasChunksAt(BlockPos.min(lens, BlockPos.containing(target)),
+                        BlockPos.max(lens, BlockPos.containing(target)))) return false;
+        var visible = Rangefinder.trace(server, player, eye, delta.normalize(), delta.length() + .25);
+        if (visible == null || visible.distanceToSqr(target) > .25) return false;
+        boolean fired = FireControlRegistry.fire(player, current, endpoint, visible);
+        if (fired) nextShot = server.getGameTime() + (endpoint.provider().equals(FireControlRegistry.LIVENS) ? 20 : 2);
+        return fired;
+    }
+
     private void updateViewers(ServerLevel server, Direction front, Photograph shot) {
-        viewers.removeIf(id -> {
-            var viewer = server.getPlayerByUUID(id);
+        var current = CameraArray.find(server, worldPosition, front);
+        viewers.entrySet().removeIf(entry -> {
+            var viewer = server.getPlayerByUUID(entry.getKey());
             if (!(viewer instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()
-                    || !player.isWithinBlockInteractionRange(worldPosition, 0.5)
-                    || !FieldCameraBlock.behind(player.getEyePosition(), worldPosition, front)) return true;
-            if (shot != null) PacketDistributor.sendToPlayer(player,
-                    new CameraAlbum(worldPosition, front, List.of(shot), true));
-            return false;
+                    || !player.isWithinBlockInteractionRange(worldPosition, 0.5)) return true;
+            boolean close = current.size() == 1 && !FieldCameraBlock.behind(player.getEyePosition(), worldPosition, front);
+            var view = View.of(player, current);
+            if (close || !view.equals(entry.getValue()) || shot != null) {
+                PacketDistributor.sendToPlayer(player, new CameraAlbum(worldPosition, front,
+                        shot == null ? List.of() : List.of(shot), true, close ? List.of() : current,
+                        view.control, close ? List.of() : view.weapons));
+                entry.setValue(view);
+            }
+            return close;
         });
     }
 
@@ -119,6 +173,10 @@ public final class FieldCamera extends dev.descrycraft.descrycraft.power.Powered
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
+        if (mount != null) {
+            out.store("InstalledArm", Direction.CODEC, mount.arm());
+            out.putInt("ArmBottom", mount.bottom());
+        }
         if (!inside.isEmpty()) out.store("InFrame", UUIDUtil.CODEC.listOf(0, 128), inside.stream().limit(128).toList());
         if (copper) out.store("Plate", Plate.CODEC, current());
         else out.store("Album", Photograph.ALBUM, shots);
@@ -126,6 +184,8 @@ public final class FieldCamera extends dev.descrycraft.descrycraft.power.Powered
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        mount = input.read("InstalledArm", Direction.CODEC).filter(d -> !d.getAxis().isVertical())
+                .map(d -> new CameraArray.Mount(d, input.getIntOr("ArmBottom", 0))).orElse(null);
         inside.clear();
         inside.addAll(input.read("InFrame", UUIDUtil.CODEC.listOf(0, 128)).orElse(List.of()));
         if (copper) plate = input.read("Plate", Plate.CODEC).orElse(Plate.NEW);
@@ -168,9 +228,10 @@ public final class FieldCamera extends dev.descrycraft.descrycraft.power.Powered
         Direction front = state.getValue(FieldCameraBlock.FACING);
         if (!camera.copper) {
             if (!camera.ready(8)) {
-                for (UUID id : camera.viewers) {
+                for (UUID id : camera.viewers.keySet()) {
                     if (server.getPlayerByUUID(id) instanceof ServerPlayer player)
-                        PacketDistributor.sendToPlayer(player, new CameraAlbum(pos, front, List.of(), true));
+                        PacketDistributor.sendToPlayer(player,
+                                new CameraAlbum(pos, front, List.of(), true, List.of(), false, List.of()));
                 }
                 camera.viewers.clear();
                 return;

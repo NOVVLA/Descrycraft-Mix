@@ -333,6 +333,11 @@ public final class ClientEvents {
         // must stay out of frame.
         if (DroneController.isLinked() || CameraScreen.live() != null) {
             event.setCanceled(true);
+        } else if (PatrolOverlay.firstPerson() && PatrolOverlay.aim() >= .94F
+                && net.neoforged.fml.ModList.get().isLoaded("iris")) {
+            // Iris reroutes hand submission through its own pipeline; the scope pass supplies
+            // the optic and must keep the vanilla weapon out of the magnified view.
+            event.setCanceled(true);
         } else {
             PatrolView.render(event);
         }

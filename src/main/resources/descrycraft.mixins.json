@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "dev.descrycraft.descrycraft.mixin",
-  "client": ["PilotMovementMixin", "PeriscopeCameraMixin", "ThermalTintMixin", "PatrolLevelMixin", "PatrolLensMixin", "ChargeTurnMixin", "ChargeBlurMixin"],
+  "client": ["PilotMovementMixin", "PeriscopeCameraMixin", "ThermalTintMixin", "CameraLightmapMixin", "AutoScreenshotGuardMixin", "PatrolLevelMixin", "PatrolLensMixin", "ChargeTurnMixin", "ChargeBlurMixin", "ScanLivingRendererAccess"],
   "mixins": [
     "ChunkMapMixin", "TrackedEntityMixin", "PlayerChunkSenderMixin",
     "SmokeMobMixin", "SmokeNodeMixin", "SmokeMovementMixin",

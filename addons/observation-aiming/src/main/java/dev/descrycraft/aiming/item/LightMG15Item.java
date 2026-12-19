@@ -1,0 +1,103 @@
+package dev.descrycraft.aiming.item;
+
+import dev.descrycraft.aiming.AmmoComponents;
+import dev.descrycraft.aiming.ObservationAiming;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+
+public final class LightMG15Item extends Item {
+    private static final Map<UUID, Long> LAST_SHOT = new HashMap<>();
+    public LightMG15Item(Properties properties) { super(properties); }
+    public static int rounds(ItemStack stack) { return stack.getOrDefault(AmmoComponents.ROUNDS.get(), 0); }
+    @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        var stack = player.getItemInHand(hand);
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (player.getOffhandItem().is(ObservationAiming.ASSAULT_DRUM.get())) {
+            var drum = player.getOffhandItem();
+            if (AssaultDrumItem.rounds(drum) == 0) {
+                player.sendOverlayMessage(Component.translatable("item.descryaiming.drum_empty"));
+                return InteractionResult.FAIL;
+            }
+            if (rounds(stack) > 0) {
+                player.sendOverlayMessage(Component.translatable("item.descryaiming.drum_already"));
+                return InteractionResult.FAIL;
+            }
+            if (!level.isClientSide()) {
+                stack.set(AmmoComponents.ROUNDS.get(), AssaultDrumItem.rounds(drum));
+                drum.shrink(1);
+                player.inventoryMenu.broadcastChanges();
+            }
+            return InteractionResult.CONSUME;
+        }
+        if (player.isShiftKeyDown() && rounds(stack) == 0) {
+            if (!level.isClientSide()) player.getInventory().placeItemBackInInventory(
+                    new ItemStack(ObservationAiming.ASSAULT_DRUM.get()), net.minecraft.util.Prediction.SERVER_ONLY);
+            stack.remove(AmmoComponents.ROUNDS.get());
+            return InteractionResult.CONSUME;
+        }
+        if (rounds(stack) == 0) {
+            player.sendOverlayMessage(Component.translatable("item.descryaiming.no_drum"));
+            return InteractionResult.FAIL;
+        }
+        player.startUsingItem(hand);
+        return InteractionResult.CONSUME;
+    }
+    @Override public int getUseDuration(ItemStack stack, LivingEntity user) { return 72000; }
+    @Override public ItemUseAnimation getUseAnimation(ItemStack stack) { return ItemUseAnimation.SPYGLASS; }
+    @Override public boolean isBarVisible(ItemStack stack) { return rounds(stack) > 0; }
+    @Override public int getBarWidth(ItemStack stack) { return Math.round(13F * rounds(stack) / 100); }
+    @Override public int getBarColor(ItemStack stack) { return 0xDBB452; }
+
+    public static void shoot(ServerPlayer player) {
+        var stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof LightMG15Item) || !player.isUsingItem()
+                || player.getUseItem() != stack || rounds(stack) <= 0) return;
+        long now = player.level().getGameTime();
+        if (now - LAST_SHOT.getOrDefault(player.getUUID(), Long.MIN_VALUE / 2) < 2) return;
+        LAST_SHOT.put(player.getUUID(), now);
+        var level = player.level();
+        Vec3 from = player.getEyePosition();
+        Vec3 look = player.getViewVector(1);
+        Vec3 side = look.cross(new Vec3(0, 1, 0)).normalize();
+        Vec3 up = side.cross(look).normalize();
+        double scatter = .0075;
+        Vec3 direction = look.add(side.scale((player.getRandom().nextDouble() - .5) * scatter))
+                .add(up.scale((player.getRandom().nextDouble() - .5) * scatter)).normalize();
+        Vec3 end = from.add(direction.scale(128));
+        var block = level.clip(new ClipContext(from, end, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, CollisionContext.empty()));
+        if (block.getType() != HitResult.Type.MISS) end = block.getLocation();
+        var hit = ProjectileUtil.getEntityHitResult(level, player, from, end,
+                new AABB(from, end).inflate(.3),
+                e -> e instanceof LivingEntity living && living.isAlive() && !living.isSpectator()
+                        && e != player && e.isPickable(), 0F);
+        stack.set(AmmoComponents.ROUNDS.get(), rounds(stack) - 1);
+        player.setXRot(Math.clamp(player.getXRot() - .38F, -90, 90));
+        player.level().playSound(null, player.blockPosition(), SoundEvents.CROSSBOW_SHOOT,
+                SoundSource.PLAYERS, .6F, .9F + player.getRandom().nextFloat() * .12F);
+        if (hit != null && hit.getEntity() instanceof LivingEntity living
+                && (!(living instanceof Player victim) || player.canHarmPlayer(victim))) {
+            living.hurtServer(level, level.damageSources().playerAttack(player), 5.5F);
+        }
+        player.inventoryMenu.broadcastChanges();
+    }
+}

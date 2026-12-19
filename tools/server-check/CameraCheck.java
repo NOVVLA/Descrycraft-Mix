@@ -7,6 +7,7 @@ import dev.descrycraft.descrycraft.registry.ModBlocks;
 import dev.descrycraft.descrycraft.registry.ModDataComponents;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
@@ -144,7 +145,7 @@ public final class CameraCheck {
         var saved = camera.saveWithFullMetadata(level.registryAccess());
         var copy = (FieldCamera) BlockEntity.loadStatic(pos, field, saved, level.registryAccess());
         check(copy.album().equals(album), "Album save");
-        var packet = new CameraAlbum(pos, front, album, false);
+        var packet = new CameraAlbum(pos, front, album, false, List.of(pos), false, List.of());
         var buffer = Unpooled.buffer();
         CameraAlbum.STREAM_CODEC.encode(buffer, packet);
         check(CameraAlbum.STREAM_CODEC.decode(buffer).equals(packet), "Album wire format");
@@ -161,6 +162,115 @@ public final class CameraCheck {
             FieldCamera.tick(level, persisted, copper, held);
         }
         mob.discard();
+        rangefinder(level, viewer, packets);
         System.out.println("Verified camera shutter, exposure, tickets, expiry, album and XP");
+    }
+
+    private static void rangefinder(ServerLevel level, ServerPlayer viewer, List<CameraAlbum> packets) {
+        var front = Direction.SOUTH;
+        var field = ModBlocks.FIELD_CAMERA.get().defaultBlockState().setValue(FieldCameraBlock.FACING, front);
+        var stone = Blocks.STONE.defaultBlockState();
+        var a = new BlockPos(8, 200, 3);
+        var b = a.west(6);
+        var c = a.east(4).above(2).south(1);
+        level.setBlockAndUpdate(a, field);
+        level.setBlockAndUpdate(b, field);
+        check(CameraArray.find(level, a, front).size() == 1, "Bare floating pair");
+        // Two separate towers. A has a two-layer bottom shell, B hangs from an overhead beam.
+        for (int i = 0; i <= 2; i++) {
+            level.setBlockAndUpdate(a.west(i).below(2), stone);
+            level.setBlockAndUpdate(b.east(i).above(), stone);
+        }
+        level.setBlockAndUpdate(a.below(), stone);
+        for (int depth = 0; depth <= 6; depth++) {
+            level.setBlockAndUpdate(a.west(2).below(depth), stone);
+            level.setBlockAndUpdate(b.east(2).below(depth), stone);
+        }
+        level.setBlockAndUpdate(b, field.setValue(FieldCameraBlock.FACING, Direction.NORTH));
+        check(CameraArray.find(level, a, front).size() == 1, "Mismatched lenses");
+        check(((FieldCamera) level.getBlockEntity(a)).mount() == null, "Premature installation");
+        level.setBlockAndUpdate(b, field);
+        level.setBlockAndUpdate(a.below(4), stone);
+        check(CameraArray.find(level, b, front).size() == 1, "Only one clear layer under housing");
+        level.removeBlock(a.below(4), false);
+        level.setBlockAndUpdate(a.below(5), stone);
+        for (int d = 3; d <= 6; d++) level.setBlockAndUpdate(a.west().below(d), stone);
+        check(CameraArray.find(level, a, front).size() == 1, "One-block overhang");
+        for (int d = 3; d <= 6; d++) level.removeBlock(a.west().below(d), false);
+        check(CameraArray.find(level, a, front).equals(List.of(a, b)), "Independent enclosed arms");
+        var saved = level.getBlockEntity(a).saveWithFullMetadata(level.registryAccess());
+        var copy = (FieldCamera) BlockEntity.loadStatic(a, field, saved, level.registryAccess());
+        check(new CameraArray.Mount(Direction.WEST, 2).equals(copy.mount()), "Lost boom installation on save");
+        level.removeBlock(a.below(), false);
+        check(CameraArray.find(level, b, front).equals(List.of(a, b)), "Partial shell removal broke alignment");
+        level.setBlockAndUpdate(a.below(4), stone);
+        check(CameraArray.find(level, b, front).size() == 1, "Ground too close beneath installed shell");
+        level.removeBlock(a.below(4), false);
+        for (int i = 0; i <= 2; i++) {
+            level.removeBlock(a.west(i).below(2), false);
+            level.removeBlock(b.east(i).above(), false);
+        }
+        for (int depth = 0; depth <= 6; depth++) {
+            level.removeBlock(a.west(2).below(depth), false);
+            level.removeBlock(b.east(2).below(depth), false);
+        }
+        check(CameraArray.find(level, b, front).equals(List.of(a, b)), "Removing the beams broke alignment");
+        for (int d = 1; d <= 5; d++) level.setBlockAndUpdate(a.below(d), stone);
+        check(CameraArray.find(level, b, front).size() == 1, "Installed camera on solid ground");
+        for (int d = 1; d <= 5; d++) level.removeBlock(a.below(d), false);
+        level.setBlockAndUpdate(c, field);
+        check(CameraArray.find(level, a, front).equals(List.of(a, b)), "Uninstalled third lens");
+        level.setBlockAndUpdate(c.north(), stone);
+        level.setBlockAndUpdate(c.north(2), stone);
+        var expected = List.of(c, a, b);
+        check(CameraArray.find(level, b, front).equals(expected), "Boom and offset lens");
+        level.removeBlock(c.north(), false);
+        level.removeBlock(c.north(2), false);
+        packets.clear();
+        for (var pos : expected) {
+            viewer.setPos(Vec3.atCenterOf(pos.south(2)));
+            field.useWithoutItem(level, viewer, new BlockHitResult(Vec3.atCenterOf(pos), front, pos, false));
+            check(packets.size() == 1 && packets.getFirst().lenses().equals(expected), "Lens-independent front access");
+            var buf = Unpooled.buffer();
+            CameraAlbum.STREAM_CODEC.encode(buf, packets.getFirst());
+            check(CameraAlbum.STREAM_CODEC.decode(buf).equals(packets.getFirst()), "Lens wire format");
+            buf.release();
+            ((FieldCamera) level.getBlockEntity(pos)).close(viewer);
+            packets.clear();
+        }
+        level.removeBlock(c, false);
+        level.setBlockAndUpdate(c, field);
+        check(CameraArray.find(level, c, front).size() == 1, "Replaced camera kept old installation");
+        level.removeBlock(c, false);
+        var finder = new Rangefinder(CameraArray.find(level, a, front), front, 1.6);
+        double u = .5 + 3 / (64 * 1.6 + 6);
+        var target = b.south(11);
+        level.setBlockAndUpdate(target, stone);
+        var lock = finder.measure(level, viewer, u, .5);
+        check(lock != null && lock.views() == 2 && lock.baseline() == 6 && lock.maxZoom() > 1
+                && Math.abs(lock.meters() - 10.4) < .2, "Stereo range " + lock);
+        level.setBlockAndUpdate(a.south(2).west(), stone);
+        var mono = finder.measure(level, viewer, u, .5);
+        check(mono != null && mono.views() == 1 && mono.maxZoom() == 1
+                && mono.uncertainty() > lock.uncertainty(), "Occluded second eye " + mono);
+        level.removeBlock(a.south(2).west(), false);
+        level.removeBlock(target, false);
+        check(finder.measure(level, viewer, u, .5) == null, "Range on empty sky");
+        var far = b.south(65);
+        for (int z = 0; z <= 9; z++) for (int x = 0; x <= 1; x++) level.getChunk(x, z);
+        level.setBlockAndUpdate(far, stone);
+        var shortArm = new Rangefinder(List.of(b.east(2), b), front, 1.6);
+        var longArm = new Rangefinder(List.of(b.east(24), b), front, 1.6);
+        var narrow = shortArm.measure(level, viewer, .5 + 1 / (64 * 1.6 + 2), .5);
+        var wide = longArm.measure(level, viewer, .5 + 12 / (64 * 1.6 + 24), .5);
+        check(narrow != null && wide != null && narrow.maxZoom() == 8 && narrow.maxZoom() > wide.maxZoom()
+                && narrow.uncertainty() > wide.uncertainty(), "Baseline tradeoff " + narrow + " vs " + wide);
+        level.removeBlock(far, false);
+        var heat = Vec3.atCenterOf(b.south(140));
+        check(shortArm.warm(level, heat) && !longArm.warm(level, heat), "Thermal reach");
+        level.removeBlock(b, false);
+        check(CameraArray.find(level, a, front).size() == 1, "Stale lens");
+        level.removeBlock(a, false);
+        System.out.println("Verified rangefinder independent arms, housing, dismantling, access, projection and occlusion");
     }
 }

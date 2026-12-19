@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"metal": "minecraft:block/iron_block", "brass": "minecraft:block/raw_copper_block", "dark": "minecraft:block/deepslate_tiles"},
+  "elements": [
+    {"from":[3,0,7],"to":[13,5,14],"faces":{"north":{"texture":"#brass"},"south":{"texture":"#dark"},"east":{"texture":"#metal"},"west":{"texture":"#metal"},"up":{"texture":"#brass"},"down":{"texture":"#dark"}}},
+    {"from":[5,1,6],"to":[11,3,7],"faces":{"north":{"texture":"#metal"},"south":{"texture":"#brass"},"east":{"texture":"#metal"},"west":{"texture":"#metal"},"up":{"texture":"#metal"},"down":{"texture":"#dark"}}}
+  ]
+}

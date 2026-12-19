@@ -100,10 +100,11 @@ public final class FieldCameraBlock extends BaseEntityBlock {
                 if (!player.mayBuild() || !level.mayInteract(player, pos)) return InteractionResult.FAIL;
                 var item = camera.takePlate();
                 if (level.removeBlock(pos, false)) player.getInventory().placeItemBackInInventory(item, Prediction.SERVER_ONLY);
-            } else if (hit.getDirection() == front.getOpposite() && behind(player.getEyePosition(), pos, front)) {
-                camera.open(viewer, front);
             } else {
-                player.sendOverlayMessage(Component.translatable("camera.descrycraft.rear"));
+                var lenses = CameraArray.find(viewer.level(), pos, front);
+                if (lenses.size() > 1 || (hit.getDirection() == front.getOpposite()
+                        && behind(player.getEyePosition(), pos, front))) camera.open(viewer, front, lenses);
+                else player.sendOverlayMessage(Component.translatable("camera.descrycraft.rear"));
             }
         }
         return InteractionResult.SUCCESS;

@@ -1,0 +1,38 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.147'
+}
+
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_name.replace(' ', '') }
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+repositories { mavenCentral() }
+
+neoForge { version = project.neo_version
+    runs {
+        client { client() }
+        server { server(); programArgument '--nogui' }
+    }
+    mods {
+        "${mod_id}" { sourceSet(sourceSets.main) }
+    }
+}
+
+dependencies {
+    compileOnly files('../../build/libs/Descrycraft-1.1.6.jar')
+    runtimeOnly files('../../build/libs/Descrycraft-1.1.6.jar')
+}
+
+tasks.register('generateModMetadata', ProcessResources) {
+    var values = [minecraft_version: minecraft_version, neo_version: neo_version,
+                  mod_id: mod_id, mod_name: mod_name, mod_version: mod_version]
+    inputs.properties values
+    from 'src/main/templates'
+    expand values
+    into layout.buildDirectory.dir('generated/sources/modMetadata')
+}
+sourceSets.main.resources.srcDir tasks.named('generateModMetadata')
+neoForge.ideSyncTask tasks.named('generateModMetadata')
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

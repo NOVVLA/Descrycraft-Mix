@@ -12,11 +12,30 @@ layout(location = 0) in vec2 texCoord;
 layout(location = 0) out vec4 fragColor;
 
 void signalPass() {
+    if (Link.w < -4.5) {
+        fragColor = texture(InSampler, texCoord * Parameters.x + Parameters.yz);
+        return;
+    }
+    vec2 sampleUV = texCoord;
+    if (Link.w < -2.5) {
+        // Preserve the other lenses in the rolling panorama. Never retain a prior session.
+        fragColor = vec4(0.025, 0.045, 0.065, 1.0);
+        if (texCoord.x < Link.x || texCoord.x >= Link.y) {
+            if (Link.z < 0.5) discard;
+            return;
+        }
+        sampleUV = (texCoord - 0.5) * Parameters.xw + Parameters.yz + 0.5;
+        if (any(greaterThan(abs(sampleUV - 0.5), vec2(0.5)))) return;
+        if (Link.w < -3.5) {
+            fragColor = texture(InSampler, sampleUV);
+            return;
+        }
+    }
     // Thermal viewer. The living-entity pass has already applied the red overlay and depth test.
     if (Link.w < -1.5) {
-        vec3 src = texture(InSampler, texCoord).rgb;
+        vec3 src = texture(InSampler, sampleUV).rgb;
         float lum = dot(src, vec3(0.25, 0.60, 0.15));
-        float d = texture(DepthSampler, texCoord).r;
+        float d = texture(DepthSampler, sampleUV).r;
         float warmth = smoothstep(0.13, 0.26, src.r) * (1.0 - smoothstep(0.02, 0.12, max(src.g, src.b)));
         vec3 cold = mix(vec3(0.011, 0.023, 0.08), vec3(0.19, 0.34, 0.51),
                         clamp(lum * 0.72 + min(0.30, d * 21.0), 0.0, 1.0));
@@ -98,10 +117,9 @@ void main() {
     float z = Lens.x * Lens.y / mix(Lens.x, Lens.y, depth);
     float distanceToLens = z * length(vec3((texCoord * 2.0 - 1.0) * Lens.zw, 1.0));
     float luminance = dot(fragColor.rgb, vec3(0.299, 0.587, 0.114));
-    // Soften the boundaries of the gray bands without restoring distant texture detail.
+    // Three distant luminance levels. Nearby color fades out as before.
     float l = clamp(luminance, 0.0, 1.0);
-    float bands = (smoothstep(0.12, 0.22, l) + smoothstep(0.31, 0.41, l)
-                 + smoothstep(0.51, 0.61, l) + smoothstep(0.72, 0.82, l)) * 0.25;
-    float gray = 0.14 + 0.23 * mix(l, bands, smoothstep(5.0, 12.0, distanceToLens));
+    float bands = (step(0.33, l) + step(0.67, l)) * 0.5;
+    float gray = 0.14 + 0.23 * mix(l, bands, smoothstep(4.0, 6.0, distanceToLens));
     fragColor.rgb = mix(fragColor.rgb, vec3(gray), smoothstep(3.0, 6.0, distanceToLens));
 }

@@ -41,6 +41,7 @@ final class PatrolView {
         float kick = 2 * ease(t / .65F) * ease((5.4F - t) / 4.75F);
         float shift = ease(r / .19F) * ease((1 - r) / .2F);
         float aim = PatrolOverlay.aim();
+        if (aim >= .94F && net.neoforged.fml.ModList.get().isLoaded("iris")) return;
         float hip = 1 - Math.min(1, aim / .94F);
         float side = mc.player.getMainArm() == HumanoidArm.LEFT ? -1 : 1;
         float fit = BayonetOverlay.fittingTime(tick);
@@ -112,6 +113,6 @@ final class PatrolView {
             pose.popPose();
         }
         pose.popPose();
-        PatrolScope.handDrawn();
+
     }
 }

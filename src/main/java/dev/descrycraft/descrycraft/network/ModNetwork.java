@@ -43,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public final class ModNetwork {
-    public static final String VERSION = "16";
+    public static final String VERSION = "19";
 
     private ModNetwork() {
     }
@@ -63,6 +63,8 @@ public final class ModNetwork {
      */
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(VERSION);
+        registrar.playToServer(ScanRequest.TYPE, ScanRequest.STREAM_CODEC, ScanRequest::handle);
+        registrar.playToServer(FireControlShot.TYPE, FireControlShot.STREAM_CODEC, FireControlShot::handle);
         registrar.playToServer(CameraClose.TYPE, CameraClose.STREAM_CODEC, CameraClose::handle);
         registrar.playToServer(LaunchRequest.TYPE, LaunchRequest.STREAM_CODEC, LaunchRequest::handle);
         registrar.playToServer(FitRequest.TYPE, FitRequest.STREAM_CODEC, DroneFitting::request);
@@ -72,6 +74,7 @@ public final class ModNetwork {
                 ModNetwork::handleLoadout);
 
         if (FMLEnvironment.getDist() == Dist.DEDICATED_SERVER) {
+            registrar.playToClient(ScanState.TYPE, ScanState.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(DroneLinkPayload.TYPE, DroneLinkPayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(DroneScanPayload.TYPE, DroneScanPayload.STREAM_CODEC, ModNetwork::ignore);
             registrar.playToClient(CameraAlbum.TYPE, CameraAlbum.STREAM_CODEC, ModNetwork::ignore);
@@ -461,7 +464,7 @@ public final class ModNetwork {
         // airframe's own bounding box along the requested delta. A stock client has already run
         // that exact sweep before it sent the position, so for it this is a no-op; a client that
         // claims to be on the far side of a wall gets clamped to the wall instead of through it.
-        Vec3 delta = target.subtract(from);
+        Vec3 delta = drone.avoidScannedTerrain(target.subtract(from));
         Vec3 allowed = delta.lengthSqr() == 0.0D
                 ? delta
                 : Entity.collideBoundingBox(drone, delta, drone.getBoundingBox(), level, List.of());

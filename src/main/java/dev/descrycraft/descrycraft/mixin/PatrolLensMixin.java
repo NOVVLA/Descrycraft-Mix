@@ -9,7 +9,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 abstract class PatrolLensMixin {
-    @Inject(method = "renderItemInHand", at = @At("RETURN"))
+    @Inject(method = "renderLevel", at = @At("HEAD"))
+    private void descrycraft$startScope(CallbackInfo ci) {
+        PatrolScope.startFrame();
+    }
+
+    @Inject(method = "render3dHud", at = @At("HEAD"))
+    private void descrycraft$resolveScope(CallbackInfo ci) {
+        PatrolScope.resolvedWorld();
+    }
+
+    @Inject(method = "renderLevel", at = @At("RETURN"))
     private void descrycraft$lens(CallbackInfo ci) {
         PatrolScope.composite();
     }
