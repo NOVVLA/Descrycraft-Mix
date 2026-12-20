@@ -1,1 +1,12 @@
-{"variants":{"facing=north":{"model":"minecraft:block/air"},"facing=east":{"model":"minecraft:block/air"},"facing=south":{"model":"minecraft:block/air"},"facing=west":{"model":"minecraft:block/air"}}}
+{
+  "variants": {
+    "facing=north,part=false": {"model":"minecraft:block/air"},
+    "facing=north,part=true": {"model":"minecraft:block/air"},
+    "facing=east,part=false": {"model":"minecraft:block/air"},
+    "facing=east,part=true": {"model":"minecraft:block/air"},
+    "facing=south,part=false": {"model":"minecraft:block/air"},
+    "facing=south,part=true": {"model":"minecraft:block/air"},
+    "facing=west,part=false": {"model":"minecraft:block/air"},
+    "facing=west,part=true": {"model":"minecraft:block/air"}
+  }
+}

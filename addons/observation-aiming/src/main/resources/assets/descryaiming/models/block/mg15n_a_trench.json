@@ -1,4 +1,4 @@
 {
   "parent":"descryaiming:item/mg15_trench_body",
-  "display":{"thirdperson":{"rotation":[0,90,0],"translation":[0,2,0],"scale":[0.8,0.8,0.8]},"gui":{"rotation":[25,225,0],"scale":[0.9,0.9,0.9]}}
+  "display":{"thirdperson":{"rotation":[0,90,0],"translation":[0,2,0],"scale":[0.48,0.48,0.48]},"gui":{"rotation":[25,225,0],"scale":[0.48,0.48,0.48]},"ground":{"translation":[0,2,0],"scale":[0.48,0.48,0.48]},"fixed":{"scale":[0.65,0.65,0.65]}}
 }

@@ -31,7 +31,7 @@ public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15R
     @Override public void extractRenderState(MG15Entity gun, State state, float partial,
             Vec3 cameraPosition, ModelFeatureRenderer.CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(gun, state, partial, cameraPosition, breakProgress);
-        state.rotation = gun.facing().toYRot();
+        state.rotation = -gun.facing().toYRot();
         float cycle = gun.getLevel() == null || gun.lastShot() < 0 ? 0
                 : gun.getLevel().getGameTime() + partial - gun.lastShot();
         state.bolt = cycle >= 0 && cycle < 2 ? (float) Math.sin(cycle * Math.PI / 2) * 2.4F : 0;
@@ -52,9 +52,9 @@ public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15R
         draw(pose, collector, state.lightCoords, "mg15_trench_handle");
         pose.popPose();
         pose.pushPose();
-        pose.translate(0, 12, 4);
+        pose.translate(0, 14, 12);
         pose.rotateDegrees(Axis.XP, state.cover);
-        pose.translate(0, -12, -4);
+        pose.translate(0, -14, -12);
         draw(pose, collector, state.lightCoords, "mg15_trench_cover");
         pose.popPose();
         pose.popPose();

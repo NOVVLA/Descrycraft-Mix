@@ -52,7 +52,8 @@ public final class MG15FireControl implements FireControlProvider {
     }
 
     public static Vec3 muzzle(MG15Entity gun) {
-        return Vec3.atCenterOf(gun.getBlockPos()).add(gun.facing().getUnitVec3().scale(.62)).add(0, .65, 0);
+        return Vec3.atCenterOf(gun.getBlockPos()).add(0, .15, 0)
+                .add(gun.facing().getUnitVec3().scale(1.42));
     }
 
     @Override public boolean fire(ServerLevel level, ServerPlayer operator, FireControlEndpoint endpoint, Vec3 target) {
