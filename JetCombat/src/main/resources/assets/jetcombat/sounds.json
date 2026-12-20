@@ -1,0 +1,6 @@
+{
+  "cannon.fire": {"subtitle": "subtitles.jetcombat.cannon.fire", "sounds": ["jetcombat:cannon/fire"]},
+  "cannon.lock": {"subtitle": "subtitles.jetcombat.cannon.lock", "sounds": ["jetcombat:cannon/lock"]},
+  "cannon.ready": {"subtitle": "subtitles.jetcombat.cannon.ready", "sounds": ["jetcombat:cannon/ready"]},
+  "cannon.hit": {"subtitle": "subtitles.jetcombat.cannon.hit", "sounds": ["jetcombat:cannon/hit"]}
+}

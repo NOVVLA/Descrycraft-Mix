@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.flycraft.jetcombat.mixin",
+  "mixins": ["JetMotionMixin"],
+  "client": ["JetLookAccessor", "JetMouseMixin", "JetCameraMixin", "JetRenderStateMixin", "JetRendererMixin"],
+  "injectors": {"defaultRequire": 1}
+}

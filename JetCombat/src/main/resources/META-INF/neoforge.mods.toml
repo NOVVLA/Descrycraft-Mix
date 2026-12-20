@@ -1,0 +1,33 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="AGPL-3.0-only"
+
+[[mods]]
+modId="jetcombat"
+version="${modVersion}"
+displayName="Jet Combat"
+description="Adds an energy cannon and a flight HUD to Descrycraft jet drones."
+
+[[dependencies.jetcombat]]
+modId="minecraft"
+type="required"
+versionRange="[26.3,26.4)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.jetcombat]]
+modId="neoforge"
+type="required"
+versionRange="[26.3.0.115,26.4)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.jetcombat]]
+modId="descrycraft"
+type="required"
+versionRange="[1.1.5]"
+ordering="AFTER"
+side="BOTH"
+
+[[mixins]]
+config="jetcombat.mixins.json"
