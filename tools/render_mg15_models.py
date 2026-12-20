@@ -111,25 +111,54 @@ def render_geometry(draw: ImageDraw.ImageDraw, elements: list[dict], textures: d
 
 
 def main() -> int:
-    light = model("item/mg15n_a_light.json")
+    light = []
+    light_textures = {}
+    for part in ("item/mg15_light_body.json", "item/mg15_light_bolt.json",
+                 "item/mg15_light_handle.json", "item/mg15_light_cover.json",
+                 "item/mg15_light_sight.json"):
+        part_model = model(part)
+        for source in part_model.get("elements", []):
+            element = json.loads(json.dumps(source))
+            element["from"][2] *= 2
+            element["to"][2] *= 2
+            if element.get("rotation"):
+                element["rotation"]["origin"][2] *= 2
+            light.append(element)
+        light_textures.update(part_model.get("textures", {}))
     drum = model("item/mg15_drum.json")
     belt100 = model("item/mg15_100_round_belt.json")
     loose = model("block/mg15_loose_belt.json")
     trench = []
     trench_textures = {}
-    for part in ("item/mg15_trench_body.json", "item/mg15_trench_cover.json",
-                 "item/mg15_trench_bolt.json", "item/mg15_trench_handle.json"):
+    for part in ("item/mg15_light_body.json", "item/mg15_light_cover.json",
+                 "item/mg15_light_bolt.json", "item/mg15_light_handle.json",
+                 "item/mg15_trench_scope.json"):
         part_model = model(part)
-        trench.extend(part_model.get("elements", []))
+        for source in part_model.get("elements", []):
+            element = json.loads(json.dumps(source))
+            lo, hi = element["from"], element["to"]
+            lo[2], hi[2] = 32 - hi[2] * 2, 32 - lo[2] * 2
+            rotation = element.get("rotation")
+            if rotation:
+                rotation["origin"][2] = 32 - rotation["origin"][2] * 2
+                rotation["angle"] = -rotation["angle"]
+            faces = element.get("faces", {})
+            faces["north"], faces["south"] = faces.get("south"), faces.get("north")
+            faces["east"], faces["west"] = faces.get("west"), faces.get("east")
+            for side in ("north", "south", "east", "west"):
+                if faces.get(side) is None:
+                    faces.pop(side, None)
+            trench.append(element)
         trench_textures.update(part_model.get("textures", {}))
-    sources = [("LIGHT MG15N.a", light), ("EMPLACEMENT MG15N.a", {"elements": trench, "textures": trench_textures}),
+    sources = [("LIGHT MG15N.a", {"elements": light, "textures": light_textures}),
+               ("EMPLACEMENT MG15N.a", {"elements": trench, "textures": trench_textures}),
                ("LOOSE BELT", loose), ("100-ROUND BELT", belt100), ("ASSAULT DRUM", drum)]
     for name, m in sources:
-        validate(name, m, (16, 20, 32) if name.startswith("EMPLACEMENT") else (16, 16, 16))
+        validate(name, m, (16, 20, 32) if name.startswith(("LIGHT", "EMPLACEMENT")) else (16, 16, 16))
     emplacement_dims = dimensions(trench)
     if emplacement_dims[2] != 32 or emplacement_dims[0] > 16:
         raise ValueError(f"Emplacement footprint must fit 1x2 blocks, got {emplacement_dims}")
-    for name in ("mg15n_a_light.json", "mg15n_a_trench.json",
+    for name in ("mg15n_a_light.json", "mg15n_a_trench.json", "mg15_trench_scope.json",
                  "mg15_loose_belt.json", "mg15_100_round_belt.json", "mg15_assault_drum.json"):
         path = ASSETS / "items" / name
         if not path.is_file():
@@ -152,9 +181,9 @@ def main() -> int:
         dims = dimensions(m.get("elements", []))
         draw.text((x + 18, y0 + 54), f"Geometry: {dims[0]:g} x {dims[1]:g} x {dims[2]:g} / units", font=small, fill=(147, 169, 175))
         cy = y0 + 365
-        bounds = (16, 16, 32) if name.startswith("EMPLACEMENT") else (16, 16, 16)
-        scale = 6.0 if name.startswith("EMPLACEMENT") else 14.4
-        frame_scale = 6.0 if name.startswith("EMPLACEMENT") else 10.0
+        bounds = (16, 20, 32) if name.startswith("EMPLACEMENT") else (16, 16, 32) if name.startswith("LIGHT") else (16, 16, 16)
+        scale = 6.0 if name.startswith(("LIGHT", "EMPLACEMENT")) else 14.4
+        frame_scale = 6.0 if name.startswith(("LIGHT", "EMPLACEMENT")) else 10.0
         corners = [(x + panel_w / 2 + (a - c) * .8660254 * frame_scale,
                     cy + (a + c) * .5 * frame_scale - b * frame_scale) for a, b, c in
                    [(0,0,0),(bounds[0],0,0),(bounds[0],bounds[1],0),(0,bounds[1],0),
@@ -163,7 +192,7 @@ def main() -> int:
             draw.line((corners[a], corners[b]), fill=(69, 83, 88), width=1)
         render_geometry(draw, m.get("elements", []), m.get("textures", {}), x + panel_w / 2, cy, scale)
         draw.line((x + 20, y0 + 518, x + panel_w - 20, y0 + 518), fill=(60, 74, 80), width=1)
-        desc = ["Fluted jacket / wooden stock / pistol grip / bipod", "Hinged feed cover / right-side charging handle", "Eight linked rounds in a short draped feed", "Three folded belts / 21 visible cartridge links", "Stepped drum shell / raised feed neck / hub"][i]
+        desc = ["Same rifle geometry / extended to 2 blocks / AA ring", "Shared rifle / 2-block frame / mounted 4x scope", "Eight linked rounds in a short draped feed", "Three folded belts / 21 visible cartridge links", "Stepped drum shell / raised feed neck / hub"][i]
         words, lines, line = desc.split(), [], ""
         for word in words:
             candidate = (line + " " + word).strip()

@@ -9,6 +9,7 @@ import dev.descrycraft.aiming.network.LightShot;
 import dev.descrycraft.aiming.network.ScopeState;
 import dev.descrycraft.aiming.network.TrenchShot;
 import dev.descrycraft.aiming.block.MG15Block;
+import dev.descrycraft.descrycraft.client.PatrolScope;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -38,6 +39,7 @@ public final class ClientSetup {
     private ClientSetup() {}
 
     public static void register(IEventBus bus) {
+        PatrolScope.registerEmplacement(() -> trenchScope != null);
         bus.addListener(ClientSetup::payloads);
         bus.addListener(ClientSetup::renderers);
         NeoForge.EVENT_BUS.addListener(ClientSetup::hand);
@@ -166,6 +168,7 @@ public final class ClientSetup {
         if (event.getItemStack().getItem() instanceof AssaultDrumItem) {
             draw(event, "mg15_drum");
         } else {
+            pose.scale(1F, 1F, 2F);
             draw(event, "mg15_light_body");
             draw(event, "mg15_light_sight");
             float shot = Math.max(0, 2 - (mc.player.tickCount + event.getPartialTick() - lastShot));
@@ -181,7 +184,12 @@ public final class ClientSetup {
             pose.translate(0, -14, -10);
             draw(event, "mg15_light_cover");
             pose.popPose();
-            if (LightMG15Item.rounds(event.getItemStack()) > 0) draw(event, "mg15_drum");
+            if (LightMG15Item.rounds(event.getItemStack()) > 0) {
+                pose.pushPose();
+                pose.scale(1F, 1F, .5F);
+                draw(event, "mg15_drum");
+                pose.popPose();
+            }
         }
         pose.popPose();
     }
