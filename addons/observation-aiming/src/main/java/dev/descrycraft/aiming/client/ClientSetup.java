@@ -176,9 +176,9 @@ public final class ClientSetup {
             draw(event, "mg15_light_handle");
             pose.popPose();
             pose.pushPose();
-            pose.translate(0, 9, -5);
+            pose.translate(0, 14, 10);
             pose.rotateDegrees(Axis.XP, shot * 22);
-            pose.translate(0, -9, 5);
+            pose.translate(0, -14, -10);
             draw(event, "mg15_light_cover");
             pose.popPose();
             if (LightMG15Item.rounds(event.getItemStack()) > 0) draw(event, "mg15_drum");

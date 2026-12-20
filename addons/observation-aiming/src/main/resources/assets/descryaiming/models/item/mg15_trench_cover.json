@@ -1,9 +1,9 @@
 {
   "parent":"minecraft:block/block",
-  "textures":{"steel":"minecraft:block/gray_concrete","dark":"minecraft:block/black_concrete","edge":"minecraft:block/light_gray_concrete","brass":"minecraft:block/raw_copper_block"},
+  "textures":{"steel":"minecraft:block/gray_concrete","dark":"minecraft:block/deepslate_tiles","edge":"minecraft:block/light_gray_concrete","brass":"minecraft:block/raw_copper_block"},
   "elements":[
-    {"from":[3,14,11],"to":[13,16,21],"faces":{"north":{"texture":"#steel"},"south":{"texture":"#dark"},"east":{"texture":"#edge"},"west":{"texture":"#steel"},"up":{"texture":"#edge"},"down":{"texture":"#dark"}}},
+    {"from":[3,14,11],"to":[13,16,21],"faces":{"north":{"texture":"#dark"},"south":{"texture":"#steel"},"east":{"texture":"#edge"},"west":{"texture":"#steel"},"up":{"texture":"#edge"},"down":{"texture":"#dark"}}},
     {"from":[4,16,13],"to":[12,17,19],"faces":{"north":{"texture":"#dark"},"south":{"texture":"#dark"},"east":{"texture":"#steel"},"west":{"texture":"#steel"},"up":{"texture":"#steel"},"down":{"texture":"#dark"}}},
-    {"from":[6,15,12],"to":[10,18,13],"faces":{"north":{"texture":"#brass"},"south":{"texture":"#steel"},"east":{"texture":"#steel"},"west":{"texture":"#steel"},"up":{"texture":"#edge"},"down":{"texture":"#dark"}}}
+    {"from":[6,15,19],"to":[10,18,20],"faces":{"north":{"texture":"#steel"},"south":{"texture":"#brass"},"east":{"texture":"#steel"},"west":{"texture":"#steel"},"up":{"texture":"#edge"},"down":{"texture":"#dark"}}}
   ]
 }

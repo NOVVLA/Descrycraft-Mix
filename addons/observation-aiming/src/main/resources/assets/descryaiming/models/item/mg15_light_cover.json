@@ -1,8 +1,11 @@
 {
-  "parent": "minecraft:block/block",
-  "textures": {"metal": "minecraft:block/iron_block", "dark": "minecraft:block/deepslate_tiles"},
-  "elements": [
-    {"from":[3,10,4],"to":[13,12,12],"faces":{"north":{"texture":"#metal"},"south":{"texture":"#dark"},"east":{"texture":"#metal"},"west":{"texture":"#metal"},"up":{"texture":"#metal"},"down":{"texture":"#dark"}}},
-    {"from":[4,12,5],"to":[12,13,11],"faces":{"north":{"texture":"#dark"},"south":{"texture":"#dark"},"east":{"texture":"#metal"},"west":{"texture":"#metal"},"up":{"texture":"#dark"},"down":{"texture":"#metal"}}}
+  "parent":"minecraft:block/block",
+  "textures":{"steel":"minecraft:block/gray_concrete","dark":"minecraft:block/deepslate_tiles","edge":"minecraft:block/light_gray_concrete","wood":"minecraft:block/dark_oak_planks"},
+  "elements":[
+    {"from":[4.75,12,7],"to":[11.25,14,12],"rotation":{"origin":[8.0,12,10],"axis":"x","angle":18},"faces":{"north":{"texture":"#steel"},"south":{"texture":"#dark"},"east":{"texture":"#edge"},"west":{"texture":"#steel"},"up":{"texture":"#edge"},"down":{"texture":"#dark"}}},
+    {"from":[5.4,14,8],"to":[10.6,15,11],"rotation":{"origin":[8.0,12,10],"axis":"x","angle":18},"faces":{"north":{"texture":"#dark"},"south":{"texture":"#dark"},"east":{"texture":"#steel"},"west":{"texture":"#steel"},"up":{"texture":"#steel"},"down":{"texture":"#dark"}}},
+    {"from":[6.05,11,7],"to":[6.7,13,11],"faces":{"north":{"texture":"#wood"},"south":{"texture":"#wood"},"east":{"texture":"#wood"},"west":{"texture":"#wood"},"up":{"texture":"#wood"},"down":{"texture":"#dark"}}},
+    {"from":[9.3,11,7],"to":[9.95,13,11],"faces":{"north":{"texture":"#wood"},"south":{"texture":"#wood"},"east":{"texture":"#wood"},"west":{"texture":"#wood"},"up":{"texture":"#wood"},"down":{"texture":"#dark"}}},
+    {"from":[7.35,14,8],"to":[8.65,16,10],"faces":{"north":{"texture":"#edge"},"south":{"texture":"#steel"},"east":{"texture":"#edge"},"west":{"texture":"#steel"},"up":{"texture":"#edge"},"down":{"texture":"#dark"}}}
   ]
 }

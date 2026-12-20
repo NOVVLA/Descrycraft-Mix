@@ -15,8 +15,8 @@ OUT = ROOT / "outputs/mg15-model-sheet.png"
 COLORS = {
     "iron_block": (126, 142, 151),
     "deepslate_tiles": (48, 59, 67),
-    "dark_oak_planks": (116, 77, 43),
-    "spruce_planks": (125, 86, 52),
+    "dark_oak_planks": (82, 47, 35),
+    "spruce_planks": (118, 80, 50),
     "raw_copper_block": (196, 121, 70),
     "gray_concrete": (83, 91, 96),
     "black_concrete": (31, 36, 40),
@@ -63,7 +63,7 @@ def light(color: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
 
 
 def render_geometry(draw: ImageDraw.ImageDraw, elements: list[dict], textures: dict,
-                    cx: float, cy: float, scale: float) -> None:
+                    cx: float, cy: float, scale: float, view: str = "iso") -> None:
     faces = []
     for e in elements:
         lo, hi = e["from"], e["to"]
@@ -83,6 +83,8 @@ def render_geometry(draw: ImageDraw.ImageDraw, elements: list[dict], textures: d
                 p = (origin[0] + x, origin[1] + y, origin[2] + z)
             points.append(p)
         for side, getter in FACES.items():
+            if view == "side" and side != "west":
+                continue
             descriptor = e.get("faces", {}).get(side)
             if not descriptor:
                 continue
@@ -91,14 +93,18 @@ def render_geometry(draw: ImageDraw.ImageDraw, elements: list[dict], textures: d
                 lookup = {tuple(round(v, 5) for v in p): pts for p, pts in zip(
                     [(hi[0] if k & 1 else lo[0], hi[1] if k & 2 else lo[1], hi[2] if k & 4 else lo[2]) for k in range(8)], points)}
                 poly3 = [lookup[tuple(round(v, 5) for v in p)] for p in poly3]
-            poly2 = [(cx + (p[0] - p[2]) * .8660254 * scale,
-                      cy + (p[0] + p[2]) * .5 * scale - p[1] * scale) for p in poly3]
-            depth = sum(sum(p) for p in poly3) / 4
+            if view == "side":
+                poly2 = [(cx + p[2] * scale, cy - p[1] * scale) for p in poly3]
+                depth = sum(p[0] for p in poly3) / 4
+            else:
+                poly2 = [(cx + (p[0] - p[2]) * .8660254 * scale,
+                          cy + (p[0] + p[2]) * .5 * scale - p[1] * scale) for p in poly3]
+                depth = sum(sum(p) for p in poly3) / 4
             texture = descriptor.get("texture", "#steel")
             key = texture.removeprefix("#")
             concrete = textures.get(key, texture)
             faces.append((depth, side, poly2, material(concrete)))
-    for _, side, poly, color in sorted(faces, key=lambda f: f[0]):
+    for _, side, poly, color in sorted(faces, key=lambda f: f[0], reverse=view == "side"):
         fill = light(color, LIGHT[side])
         draw.polygon(poly, fill=fill)
         draw.line(poly + [poly[0]], fill=(22, 29, 34), width=1, joint="curve")
@@ -172,8 +178,23 @@ def main() -> int:
     image.save(OUT)
     emplacement_panel = image.crop((x0 + panel_w + gap, y0, x0 + panel_w + gap + panel_w, y0 + panel_h))
     emplacement_panel.resize((640, 1320), Image.Resampling.LANCZOS).save(OUT.with_name("mg15-emplacement-preview.png"))
+    side = Image.new("RGB", (1280, 520), (19, 27, 32))
+    side_draw = ImageDraw.Draw(side)
+    side_draw.text((48, 30), "BERGMANN MG15 n.A. / SIDE PROFILE", font=title, fill=(232, 224, 202))
+    side_draw.text((50, 82), "32 model units / 2 blocks long / 1 block wide / curved stock / slotted jacket / bipod", font=small, fill=(145, 165, 172))
+    base_y, start_x, side_scale = 405, 320, 17
+    side_draw.line((start_x, base_y + 24, start_x + 32 * side_scale, base_y + 24), fill=(82, 99, 105), width=2)
+    for block in range(3):
+        x = start_x + block * 16 * side_scale
+        side_draw.line((x, base_y + 15, x, base_y + 34), fill=(125, 144, 149), width=2)
+    side_draw.line((start_x + 16 * side_scale, 110, start_x + 16 * side_scale, base_y), fill=(53, 67, 73), width=1)
+    render_geometry(side_draw, trench, trench_textures, start_x, base_y, side_scale, view="side")
+    side_draw.text((start_x + 205, base_y + 42), "STOCK + RECEIVER", font=small, fill=(160, 174, 178))
+    side_draw.text((start_x + 16 * side_scale + 155, base_y + 42), "BARREL / MUZZLE", font=small, fill=(160, 174, 178))
+    side.save(OUT.with_name("mg15-emplacement-side.png"))
     print(f"Rendered {OUT}")
     print(f"Rendered {OUT.with_name('mg15-emplacement-preview.png')}")
+    print(f"Rendered {OUT.with_name('mg15-emplacement-side.png')}")
     for name, m in sources:
         print(f"{name}: {dimensions(m.get('elements', []))} model units")
     return 0

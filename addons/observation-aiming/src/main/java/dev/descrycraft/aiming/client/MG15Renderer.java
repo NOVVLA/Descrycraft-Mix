@@ -52,9 +52,9 @@ public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15R
         draw(pose, collector, state.lightCoords, "mg15_trench_handle");
         pose.popPose();
         pose.pushPose();
-        pose.translate(0, 14, 12);
+        pose.translate(0, 14, 20);
         pose.rotateDegrees(Axis.XP, state.cover);
-        pose.translate(0, -14, -12);
+        pose.translate(0, -14, -20);
         draw(pose, collector, state.lightCoords, "mg15_trench_cover");
         pose.popPose();
         pose.popPose();
