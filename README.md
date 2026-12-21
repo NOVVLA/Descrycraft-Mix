@@ -2,7 +2,7 @@
 
 **Minecraft Java 版 26.3 · NeoForge · Java 25**
 
-本分支包含 [Top Gun: Drone Flight 附属 Mod](JetCombat/README.md)，提供可切换的喷气飞控、能量炮和移动靶机训练。
+Top Gun: Drone Flight 已迁移至[独立仓库](https://github.com/NOVVLA/JetCombat)，提供可切换的喷气飞控、能量炮和移动靶机训练。
 
 **开发版 1.1.5** 新增[莱文斯无人机发射架](#莱文斯无人机发射架)、[机载算力模块](#人工智能更新)和[可选 FE 供电](#可选科技模组供电)。下方下载仍是正式版 1.0.0。[查看变更日志、代码入口和测试方法](CHANGELOG.md)
 
