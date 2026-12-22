@@ -18,14 +18,14 @@ public record FleetPayload(List<Entry> entries, BlockPos box, int stored) implem
     }
 
     public record Entry(int id, BlockPos pos, boolean attack, int health, int battery, boolean reachable, int leader, int spacing,
-                        int modules, int off, int jetWear, int capacity, SurfaceSurvey.Log survey) {
+                        int modules, int off, int jetWear, int capacity, int scanOptions, SurfaceSurvey.Log survey) {
         public static Entry of(ReconDroneEntity drone, ServerPlayer owner) {
             return new Entry(drone.getId(), drone.blockPosition(), drone.isAttackDrone(),
                     (int) Math.ceil(drone.getHealth()), drone.batteryCharge(),
                     drone.linkable(owner), drone.swarm.leaderId(), drone.swarm.spacing(),
                     drone.getModules(), drone.getModulesOff(), drone.jetWear(),
                     drone.getBattery().getItem() instanceof dev.descrycraft.descrycraft.item.BatteryItem b ? b.capacity() : 0,
-                    drone.survey.snapshot());
+                    drone.scanOptions(), drone.survey.snapshot());
         }
 
         static final StreamCodec<ByteBuf, Entry> CODEC = StreamCodec.composite(
@@ -35,6 +35,7 @@ public record FleetPayload(List<Entry> entries, BlockPos box, int stored) implem
                 ByteBufCodecs.VAR_INT, Entry::leader, ByteBufCodecs.VAR_INT, Entry::spacing,
                 ByteBufCodecs.VAR_INT, Entry::modules, ByteBufCodecs.VAR_INT, Entry::off,
                 ByteBufCodecs.VAR_INT, Entry::jetWear, ByteBufCodecs.VAR_INT, Entry::capacity,
+                ByteBufCodecs.VAR_INT, Entry::scanOptions,
                 ByteBufCodecs.fromCodec(SurfaceSurvey.Log.CODEC), Entry::survey, Entry::new);
     }
 

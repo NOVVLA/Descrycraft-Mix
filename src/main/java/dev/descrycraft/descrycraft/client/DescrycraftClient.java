@@ -141,6 +141,12 @@ public final class DescrycraftClient {
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         event.registrar(ModNetwork.VERSION)
+                .playToClient(dev.descrycraft.descrycraft.network.ScanState.TYPE,
+                        dev.descrycraft.descrycraft.network.ScanState.STREAM_CODEC, (packet, context) -> {
+                            var level = net.minecraft.client.Minecraft.getInstance().level;
+                            if (level != null && level.getEntity(packet.id()) instanceof dev.descrycraft.descrycraft.entity.ReconDroneEntity drone)
+                                drone.navigation.receive(packet.planes(), level.getGameTime());
+                        })
                 .playToClient(CameraAlbum.TYPE, CameraAlbum.STREAM_CODEC, CameraScreen::open)
                 .playToClient(ScopePayload.TYPE, ScopePayload.STREAM_CODEC, ScopeOverlay::receive)
                 .playToClient(ModelView.TYPE, ModelView.STREAM_CODEC, ModelOverlay::receive)

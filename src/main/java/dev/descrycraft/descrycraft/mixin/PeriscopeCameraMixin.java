@@ -30,7 +30,7 @@ abstract class PeriscopeCameraMixin {
         if (live != null && camera.entity() == player) {
             var facing = live.facing();
             setRotation(facing.getAxis().isVertical() ? 0 : facing.toYRot(), -90F * facing.getStepY(), 0);
-            setPosition(Vec3.atCenterOf(live.pos()).add(facing.getUnitVec3().scale(0.53)));
+            setPosition(live.nextEye());
             return;
         }
         if (camera.entity() != player || camera.isDetached() || !PeriscopeItem.raised(player)) return;

@@ -56,6 +56,7 @@ record ScopeOrder(BlockPos block, int action, long end) {
             drone.flyJet(level, step, power);
             if (drone.isDestroyed() || drone.isDetonated()) return false;
         } else {
+            step = drone.clipSling(drone.avoidScannedTerrain(step));
             drone.setDeltaMovement(step);
             drone.move(MoverType.SELF, step);
         }

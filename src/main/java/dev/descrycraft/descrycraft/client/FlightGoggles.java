@@ -40,7 +40,9 @@ final class FlightGoggles {
             latest = next;
             if (next.gaussian() && next.enhanced()) {
                 if (cloud == null) cloud = new SplatHistory();
-                cloud.update(next.splats(), clock);
+                var level = Minecraft.getInstance().level;
+                if (level != null && level.getEntity(next.id()) instanceof ReconDroneEntity drone)
+                    cloud.update(ScanModels.refine(next.splats(), drone.getEyePosition()), clock);
             } else {
                 cloud = null;
             }
@@ -62,6 +64,7 @@ final class FlightGoggles {
     }
 
     static void clear() {
+        ScanModels.clear();
         feeds.clear();
         tracks.clear();
         world = null;
@@ -143,7 +146,11 @@ final class FlightGoggles {
         double best = Double.MAX_VALUE;
         for (var feed : feeds.values()) {
             if (!visible(feed)) continue;
-            if (feed.cloud != null) feed.cloud.visit(cloud::add);
+            if (feed.cloud != null) {
+                feed.cloud.visit(cloud::add);
+                var emitter = mc.level.getEntity(feed.latest.id());
+                if (emitter != null) feed.cloud.pulses(pulse -> cloud.pulse(emitter.getEyePosition(), pulse));
+            }
             if (clock - feed.received > 15) continue;
             double distance = feed.latest.center().distSqr(mc.player.blockPosition());
             if (distance < best) {

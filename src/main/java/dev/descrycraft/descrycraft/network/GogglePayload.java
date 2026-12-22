@@ -19,17 +19,23 @@ import net.minecraft.world.phys.Vec3;
 public record GogglePayload(Identifier dimension, int id, BlockPos center, boolean enhanced,
                             List<Sample> samples, List<Integer> marks, boolean gaussian,
                             List<Splat> splats) implements CustomPacketPayload {
-    public static final int MAX_SPLATS = 96;
+    public static final int MAX_SPLATS = 768;
 
     // The low 27 bits use the same sub-block coordinates as a survey hit. No block IDs or colors.
-    public record Splat(BlockPos pos, int packed) {
+    public record Splat(BlockPos pos, int packed, boolean solid, int entityId) {
         static final StreamCodec<ByteBuf, Splat> CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, Splat::pos, ByteBufCodecs.INT, Splat::packed, Splat::new);
+                BlockPos.STREAM_CODEC, Splat::pos, ByteBufCodecs.INT, Splat::packed,
+                ByteBufCodecs.BOOL, Splat::solid, ByteBufCodecs.VAR_INT, Splat::entityId, Splat::new);
 
         public static Splat of(BlockPos pos, Vec3 point, Direction face, boolean full, boolean focused) {
+            return of(pos, point, face, full, focused, full, -1);
+        }
+
+        public static Splat of(BlockPos pos, Vec3 point, Direction face, boolean full, boolean focused,
+                               boolean solid, int entityId) {
             int normal = face == null ? 6 : face.get3DDataValue();
             return new Splat(pos, packOffset(pos, point) | normal << 27
-                    | (full ? 1 << 30 : 0) | (focused ? 1 << 31 : 0));
+                    | (full ? 1 << 30 : 0) | (focused ? 1 << 31 : 0), solid, entityId);
         }
 
         public int normal() { return (packed >>> 27) & 7; }

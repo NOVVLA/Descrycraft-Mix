@@ -72,7 +72,7 @@ final class SplatOverlay {
     }
 
     void add(SplatHistory.Patch patch) {
-        if (quads.size() >= 12000) return;
+        if (quads.size() >= 24000) return;
         var hit = patch.first;
         var center = Vec3.atCenterOf(hit.pos());
         var mid = project(center);
@@ -82,20 +82,27 @@ final class SplatOverlay {
         float proximity = Math.clamp((float) ((center.distanceTo(view.camera().position()) - 1.5) / 4), 0F, 1F);
         float surface = 0.24F + 0.76F * proximity;
         float alpha = patch.dotAlpha(tick) * (hit.living() ? 1 : surface);
-        int tint = hit.living() ? 0xFF9861 : switch (Direction.from3DDataValue(hit.normal()).getAxis()) {
-            case Y -> 0x70F9CD;
-            case X -> 0xA99AFF;
-            case Z -> 0x54C8FF;
-        };
-        if (patch.formed()) contour(patch, center, patch.faceAlpha(tick) * surface, tint);
+        int tint = 0x459FFF;
         for (Vec3 point : patch.points) {
             Point p = project(point);
             if (p == null || p.x < -5 || p.x > view.width() + 5 || p.y < -5 || p.y > view.height() + 5) continue;
-            float r = Math.clamp(p.scale * 0.10F, 1.35F, hit.living() ? 4.5F : 2.6F);
-            int color = ((int) (alpha * (hit.living() ? 220 : 144)) << 24) | tint;
+            if (quads.size() >= 24000) break;
+            float r = Math.clamp(p.scale * 0.008F, 0.32F, 0.72F);
+            int color = ((int) (alpha * 220) << 24) | tint;
             quads.add(new Quad(new Point(p.x-r,p.y-r,0), new Point(p.x-r,p.y+r,0),
                     new Point(p.x+r,p.y+r,0), new Point(p.x+r,p.y-r,0), color, true));
         }
+    }
+
+    void pulse(Vec3 origin, SplatHistory.Pulse pulse) {
+        int age = tick - pulse.tick();
+        if (age < 0 || age > 1 || quads.size() >= 24000) return;
+        // Offset the emitter below the optical axis so rays remain visible from the pilot's lens.
+        var forward = view.camera().forwardVector();
+        Point start = project(origin.add(0, -.16, 0).add(
+                new Vec3(forward.x(), forward.y(), forward.z()).scale(.45)));
+        Point end = project(pulse.point());
+        if (start != null && end != null) line(start, end, (age == 0 ? 0x48 : 0x20) << 24 | 0x459FFF);
     }
 
     private void contour(SplatHistory.Patch patch, Vec3 center, float alpha, int tint) {
@@ -133,7 +140,7 @@ final class SplatOverlay {
         float dx = b.x - a.x, dy = b.y - a.y;
         float length = (float) Math.hypot(dx, dy);
         if (length < 1) return;
-        float x = -0.43F * dy / length, y = 0.43F * dx / length;
+        float x = -0.18F * dy / length, y = 0.18F * dx / length;
         quads.add(new Quad(new Point(a.x-x,a.y-y,0), new Point(a.x+x,a.y+y,0),
                 new Point(b.x+x,b.y+y,0), new Point(b.x-x,b.y-y,0), color, false));
     }

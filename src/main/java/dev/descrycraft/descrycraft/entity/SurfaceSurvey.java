@@ -134,7 +134,7 @@ public final class SurfaceSurvey {
 
     /** Four sweeps per second. Fixed angular budgets naturally give nearby surfaces more hits. */
     public List<Splat> splats(ServerLevel level, ReconDroneEntity drone) {
-        if (!drone.hasModule(DroneModules.GAUSSIAN) || drone.isDestroyed()) return List.of();
+        if (!drone.hasModule(DroneModules.GAUSSIAN) || !drone.hasBattery() || drone.isDestroyed()) return List.of();
         if (!drone.isPiloted()) setLens(70, 16.0 / 9);
         Vec3 eye = drone.getEyePosition(), forward = drone.getViewVector(1), up = drone.getUpVector(1);
         Vec3 right = forward.cross(up);
@@ -145,25 +145,25 @@ public final class SurfaceSurvey {
         var batch = new ArrayList<Splat>(GogglePayload.MAX_SPLATS);
         int pass = scan++ & 0xFFFF;
         // Rotate a Fibonacci sphere and interlace the lens with a low-discrepancy sequence.
-        for (int i = 0; i < 24; i++) {
-            double y = 1 - 2 * (i + (pass * 0.618034 + 0.5) % 1) / 24;
+        for (int i = 0; i < 128; i++) {
+            double y = 1 - 2 * (i + (pass * 0.618034 + 0.5) % 1) / 128;
             double r = Math.sqrt(1 - y * y), angle = i * 2.39996323 + pass * 1.618034;
             Vec3 ray = new Vec3(r * Math.cos(angle), y, r * Math.sin(angle));
             observe(level, drone, eye, ray.scale(NEAR), false, bodies, batch);
         }
-        for (int i = 0; i < 64; i++) {
-            int n = pass * 64 + i;
+        for (int i = 0; i < 512; i++) {
+            int n = pass * 512 + i;
             double x = i == 0 ? 0 : (n * 0.754877666 % 1) * 2 - 1;
             double y = i == 0 ? 0 : (n * 0.569840291 % 1) * 2 - 1;
             // Concentrate a quarter of the lens budget near the reticle for small distant details.
-            double scale = i < 16 ? 0.22 : 1;
+            double scale = i < 128 ? 0.22 : 1;
             Vec3 ray = forward.add(right.scale(x * scale * halfWidth)).add(up.scale(y * scale * halfHeight)).normalize();
             observe(level, drone, eye, ray.scale(FAR), true, bodies, batch);
         }
         // Small moving silhouettes would rarely intercept a sparse sweep. Test actual sightlines.
-        for (int i = 0; i < 8 && !bodies.isEmpty(); i++) {
-            AABB box = bodies.get((pass * 8 + i) % bodies.size()).getBoundingBox();
-            int n = pass * 8 + i;
+        for (int i = 0; i < 64 && !bodies.isEmpty(); i++) {
+            AABB box = bodies.get((pass * 64 + i) % bodies.size()).getBoundingBox();
+            int n = pass * 64 + i;
             Vec3 delta = box.getCenter().add(right.scale((n * 0.754877666 % 1 - 0.5) * box.getXsize() * 0.9))
                     .add(0, (n * 0.569840291 % 1 - 0.5) * box.getYsize() * 0.94, 0).subtract(eye);
             double z = delta.dot(forward);
@@ -177,23 +177,28 @@ public final class SurfaceSurvey {
                                 boolean focus, List<LivingEntity> bodies, List<Splat> batch) {
         Vec3 end = loadedEnd(level, eye, eye.add(delta));
         if (end == eye) return;
-        var hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, drone));
+        var hit = ScanFilter.clip(level, new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, drone),
+                drone.scanOptions());
         if (hit.isInside()) return;
         Vec3 nearest = hit.getLocation();
-        boolean living = false;
+        int living = -1;
         for (var body : bodies) {
             var intersection = body.getBoundingBox().clip(eye, nearest);
             if (intersection.isPresent()) {
                 nearest = intersection.get();
-                living = true;
+                living = body.getId();
             }
         }
-        if (living) {
-            batch.add(Splat.of(BlockPos.containing(nearest), nearest, null, false, focus));
+        if (living >= 0) {
+            if ((drone.scanOptions() & ScanFilter.ENABLED) == 0 || ScanFilter.selected(drone.scanOptions()) == 0)
+                batch.add(Splat.of(BlockPos.containing(nearest), nearest, null, false, focus, false, living));
         } else if (hit.getType() == HitResult.Type.BLOCK) {
             BlockPos pos = hit.getBlockPos();
-            boolean full = Block.isShapeFullBlock(level.getBlockState(pos).getShape(level, pos));
-            batch.add(Splat.of(pos, nearest, hit.getDirection(), full, focus));
+            var state = level.getBlockState(pos);
+            if (!ScanFilter.accepts(drone.scanOptions(), state)) return;
+            boolean full = Block.isShapeFullBlock(state.getShape(level, pos));
+            batch.add(Splat.of(pos, nearest, hit.getDirection(), full, focus,
+                    !state.getCollisionShape(level, pos).isEmpty(), -1));
         }
     }
 }

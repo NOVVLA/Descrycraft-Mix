@@ -44,6 +44,7 @@ public final class DroneInventoryCheck {
     @SubscribeEvent
     public static void verify(ServerStartedEvent event) {
         var level = event.getServer().overworld();
+        dev.descrycraft.descrycraft.entity.ScanCheck.run(level);
         // NeoForge FakePlayer rejects every mount. Use vanilla riding with an unconnected listener.
         var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "SurveyCheck");
         var player = new ServerPlayer(event.getServer(), level, profile, ClientInformation.createDefault());
@@ -342,6 +343,13 @@ public final class DroneInventoryCheck {
         level.removeBlock(origin.below(), false);
         player.setPos(center.add(0, 0, 0.5));
         player.setShiftKeyDown(false);
+        var slingBattery = scout.getBattery().copy();
+        scout.setBattery(ItemStack.EMPTY);
+        var slingPosition = scout.position();
+        scout.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND, center);
+        check(!player.isPassenger() && !scout.isPiloted() && scout.position().equals(slingPosition),
+                "Unpowered sling attached or moved the airframe");
+        scout.setBattery(slingBattery);
         scout.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND, center);
         check(player.getVehicle() == scout && scout.isPilotedBy(player), "Sling attach failed");
         level.setBlockAndUpdate(origin.above().east(), Blocks.STONE.defaultBlockState());

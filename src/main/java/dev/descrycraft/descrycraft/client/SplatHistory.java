@@ -12,13 +12,15 @@ import net.minecraft.world.phys.Vec3;
 final class SplatHistory {
     static final int MEMORY = 20 * 180;
     private static final int PARTIAL = 20 * 12, MOBILE = 30;
-    private record Face(BlockPos pos, int normal) {}
+    private record Face(BlockPos pos, int normal, int entity) {}
+    record Pulse(Vec3 point, int tick) {}
+    private final java.util.ArrayDeque<Pulse> pulses = new java.util.ArrayDeque<>();
     private final LinkedHashMap<Face, Patch> partial = new LinkedHashMap<>();
     private final LinkedHashMap<Face, Patch> resolved = new LinkedHashMap<>();
 
     static final class Patch {
         final Splat first;
-        final List<Vec3> points = new ArrayList<>(8);
+        final List<Vec3> points = new ArrayList<>(96);
         private int exposure, last = -1, born, formedAt = -1, samples, sweepWeight;
 
         Patch(Splat first) { this.first = first; }
@@ -32,12 +34,12 @@ final class SplatHistory {
             sweepWeight = Math.max(weight, sweepWeight);
             last = tick;
             Vec3 p = hit.point();
-            if (points.size() < 8 || first.living()) {
+            if (points.size() < 96 || first.living()) {
                 boolean distinct = true;
-                for (var previous : points) if (previous.distanceToSqr(p) < 0.001) distinct = false;
+                for (var previous : points) if (previous.distanceToSqr(p) < 0.00012) distinct = false;
                 if (distinct) {
-                    if (points.size() < 8) points.add(p);
-                    else points.set(samples % 8, p);
+                    if (points.size() < 96) points.add(p);
+                    else points.set(samples % 96, p);
                     samples++;
                 }
             }
@@ -62,7 +64,9 @@ final class SplatHistory {
 
     void update(List<Splat> hits, int tick) {
         for (var hit : hits) {
-            var key = new Face(hit.pos(), hit.normal());
+            pulses.addLast(new Pulse(hit.point(), tick));
+            if (pulses.size() > 768) pulses.removeFirst();
+            var key = new Face(hit.pos(), hit.normal(), hit.entityId());
             Patch p = resolved.remove(key);
             if (p == null) p = partial.remove(key);
             if (p == null || p.opacity(tick) <= 0 || p.first.full() != hit.full()) p = new Patch(hit);
@@ -74,6 +78,7 @@ final class SplatHistory {
     }
 
     void expire(int tick) {
+        while (!pulses.isEmpty() && tick - pulses.getFirst().tick() > 2) pulses.removeFirst();
         partial.values().removeIf(p -> p.opacity(tick) <= 0);
         resolved.values().removeIf(p -> p.opacity(tick) <= 0);
     }
@@ -84,4 +89,6 @@ final class SplatHistory {
     }
 
     boolean empty() { return partial.isEmpty() && resolved.isEmpty(); }
+
+    void pulses(Consumer<Pulse> draw) { pulses.forEach(draw); }
 }

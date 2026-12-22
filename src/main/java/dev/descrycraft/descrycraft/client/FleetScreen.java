@@ -207,7 +207,11 @@ final class FleetScreen extends Screen {
             }
         }
         ScopeOverlay.map(g, ox, oz, 80, 52, cx, cz, zoom);
-        if (d.leader() >= 0) {
+        if (DroneModules.has(d.modules(), DroneModules.GAUSSIAN)) {
+            g.fill(x + 129, y + 159, x + 210, y + 175, 0xFF243E46);
+            g.centeredText(font, label("scan_settings"), x + 169, y + 163, CYAN);
+            if (d.leader() >= 0) g.centeredText(font, label("spacing" + d.spacing()), x + 261, y + 163, CYAN);
+        } else if (d.leader() >= 0) {
             g.fill(x + 129, y + 159, x + 297, y + 175, 0xFF243E46);
             g.centeredText(font, label("spacing" + d.spacing()), ox, y + 163, CYAN);
         } else {
@@ -284,6 +288,9 @@ final class FleetScreen extends Screen {
         } else if (x >= 129 && x < 297 && y >= 41 && y < 158) {
             cx += (int) Math.floor((x - 213) / zoom);
             cz += (int) Math.floor((y - 101) / zoom);
+        } else if (x >= 129 && x < 210 && y >= 159 && y < 175
+                && DroneModules.has(fleet.get(selected).modules(), DroneModules.GAUSSIAN)) {
+            Minecraft.getInstance().gui.setScreen(new ScanSettingsScreen(this, fleet.get(selected)));
         } else if (x >= 129 && x < 297 && y >= 159 && y < 175 && fleet.get(selected).leader() >= 0) {
             ClientPacketDistributor.sendToServer(new DroneActionPayload(DroneActionPayload.ACTION_SPACING,
                     fleet.get(selected).leader()));

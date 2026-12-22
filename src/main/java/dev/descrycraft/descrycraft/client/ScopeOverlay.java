@@ -54,8 +54,9 @@ final class ScopeOverlay {
                     if (entity instanceof LivingEntity) {
                         state.setRenderData(ChargeEffects.FADED, !state.isInvisible && ChargeEffects.focused(entity.getId()));
                     }
+                    var camera = CameraScreen.live();
                     if (state instanceof net.minecraft.client.renderer.entity.state.LivingEntityRenderState living
-                            && CameraScreen.live() != null) {
+                            && camera != null && camera.warm(entity.getBoundingBox().getCenter())) {
                         living.lightCoords = net.minecraft.util.LightCoordsUtil.FULL_BRIGHT;
                         living.setRenderData(CameraScreen.THERMAL, true);
                         living.hasRedOverlay = true;

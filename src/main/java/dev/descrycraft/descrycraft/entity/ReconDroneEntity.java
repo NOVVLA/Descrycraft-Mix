@@ -586,6 +586,8 @@ public class ReconDroneEntity extends Entity {
 
     private static final EntityDataAccessor<Boolean> LURING =
             SynchedEntityData.defineId(ReconDroneEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> SCAN_OPTIONS =
+            SynchedEntityData.defineId(ReconDroneEntity.class, EntityDataSerializers.INT);
     private @Nullable ScopeOrder order;
     private @Nullable RackFlight rackFlight;
 
@@ -609,8 +611,20 @@ public class ReconDroneEntity extends Entity {
     }
 
     public final SurfaceSurvey survey = new SurfaceSurvey();
+    public final ScanNavigation navigation = new ScanNavigation();
+    public int scanOptions() { return entityData.get(SCAN_OPTIONS); }
+    public void setScanOptions(int options) {
+        int value = ScanFilter.sanitize(options);
+        if (value != scanOptions()) navigation.clear();
+        entityData.set(SCAN_OPTIONS, value);
+    }
+    public Vec3 avoidScannedTerrain(Vec3 motion) {
+        return hasBattery() && hasModule(DroneModules.GAUSSIAN) && !isDestroyed() && !isCharging()
+                ? navigation.steer(this, motion, level().getGameTime()) : motion;
+    }
 
     public void loadSurvey(ItemStack stack) {
+        setScanOptions(stack.getOrDefault(ModDataComponents.SCAN_OPTIONS.get(), 0));
         var log = stack.get(ModDataComponents.SURVEY_LOG.get());
         if (log != null && !isAttackDrone()) survey.restore(log);
     }
@@ -864,6 +878,7 @@ public class ReconDroneEntity extends Entity {
         builder.define(DATA_BATTERY, ItemStack.EMPTY);
         builder.define(DATA_RECALL_TICKS, 0);
         builder.define(LURING, false);
+        builder.define(SCAN_OPTIONS, 0);
         builder.define(DATA_FOLLOWING, false);
     }
 
@@ -882,6 +897,7 @@ public class ReconDroneEntity extends Entity {
         this.setModulesOff(input.getIntOr("ModulesOff", 0));
         // The pack, with however much charge was left in it.
         swarm.read(input);
+        setScanOptions(input.getIntOr("ScanOptions", 0));
         input.read("Survey", SurfaceSurvey.Log.CODEC).ifPresent(survey::restore);
         input.read("Battery", ItemStack.CODEC).ifPresent(this::setBattery);
         // A drone never stays linked across a reload.
@@ -894,6 +910,7 @@ public class ReconDroneEntity extends Entity {
         output.putBoolean("Thrown", this.thrown);
         if (!isAttackDrone()) output.store("Survey", SurfaceSurvey.Log.CODEC, survey.snapshot());
         swarm.write(output);
+        output.putInt("ScanOptions", scanOptions());
         output.putFloat("Health", this.getHealth());
         output.putBoolean("LegacyAttackHull", this.entityData.get(DATA_LEGACY_HULL));
         output.putInt("JetWear", jetWear());
@@ -982,7 +999,9 @@ public class ReconDroneEntity extends Entity {
         // Masked against the whole flag set rather than a hand-written pair. The literal pair this
         // used to be silently stripped every module added after it was written, which is the kind
         // of bug that only shows up as "the new part does nothing".
-        this.entityData.set(DATA_MODULES, mask & DroneModules.ALL);
+        int next = mask & DroneModules.ALL;
+        if ((getModules() & DroneModules.GAUSSIAN) != (next & DroneModules.GAUSSIAN)) navigation.clear();
+        this.entityData.set(DATA_MODULES, next);
     }
 
     /** Old deployed entities retain their original type until picked up. */
@@ -1169,6 +1188,7 @@ public class ReconDroneEntity extends Entity {
         ItemStack stack = DroneModules.droneStack(this.getModules(), isAttackDrone());
         DroneModules.setOff(stack, this.getModulesOff());
         DroneModules.setJetWear(stack, jetWear());
+        if (scanOptions() != 0) stack.set(ModDataComponents.SCAN_OPTIONS.get(), scanOptions());
         ReconDroneItem.setBattery(stack, this.getBattery());
         if (!isAttackDrone()) {
             var log = survey.snapshot();
@@ -1833,14 +1853,23 @@ public class ReconDroneEntity extends Entity {
             ServerPlayer owner = getOwnerPlayer(serverLevel);
             boolean feed = GogglePayload.worn(owner) && owner.level() == serverLevel && owner.isAlive()
                     && distanceToSqr(owner) <= linkRange() * linkRange();
-            if (feed || order != null || pilot != null || wing || thrown || isFollowing() || tickCount % 40 == 0) {
+            boolean gaussian = hasModule(DroneModules.GAUSSIAN);
+            var splats = gaussian ? survey.splats(serverLevel, this) : List.<GogglePayload.Splat>of();
+            if (gaussian) {
+                navigation.observe(splats, serverLevel.getGameTime());
+                if (pilot != null) PacketDistributor.sendToPlayer(pilot, new dev.descrycraft.descrycraft.network.ScanState(
+                        getId(), navigation.planes(serverLevel.getGameTime()).stream()
+                                .filter(b -> b.getCenter().distanceToSqr(position()) < 32 * 32)
+                                .sorted(Comparator.comparingDouble(b -> b.getCenter().distanceToSqr(position())))
+                                .limit(512).toList()));
+            }
+            if (feed || gaussian || order != null || pilot != null || wing || thrown || isFollowing() || tickCount % 40 == 0) {
                 var samples = survey.sample(serverLevel, this, feed);
                 if (feed) {
-                    boolean gaussian = hasModule(DroneModules.GAUSSIAN);
                     PacketDistributor.sendToPlayer(owner, new GogglePayload(serverLevel.dimension().identifier(),
                             getId(), blockPosition(), hasModule(DroneModules.SURVEY), samples,
                             marked.keySet().stream().limit(32).toList(), gaussian,
-                            gaussian ? survey.splats(serverLevel, this) : List.of()));
+                            splats));
                 }
             }
         }
@@ -1996,6 +2025,7 @@ public class ReconDroneEntity extends Entity {
         // 目标值，下一帧误差反向，于是抖个不停。让当前速度每刻朝目标值收敛一部分就没这问题。
         Vec3 current = this.getDeltaMovement();
         Vec3 step = current.add(desired.subtract(current).scale(FOLLOW_ACCEL));
+        step = clipSling(avoidScannedTerrain(step));
         this.setDeltaMovement(step);
 
         Vec3 before = this.position();
@@ -3029,7 +3059,7 @@ public class ReconDroneEntity extends Entity {
     @Override
     protected boolean canAddPassenger(Entity passenger) {
         return swarm.leader() == this && passenger instanceof Player player && isOwnedBy(player) && hasModule(DroneModules.SLING)
-                && !isVehicle() && !isCharging() && !isDestroyed() && !isDetonated() && !isRecalling();
+                && hasBattery() && !isVehicle() && !isCharging() && !isDestroyed() && !isDetonated() && !isRecalling();
     }
 
     @Override
@@ -3263,7 +3293,7 @@ public class ReconDroneEntity extends Entity {
 
     // Trace the entire body through the block shapes so a single tick cannot skip a thin wall.
     void flyJet(ServerLevel level, Vec3 requested, int power) {
-        Vec3 step = clipSling(requested);
+        Vec3 step = clipSling(avoidScannedTerrain(requested));
         if (power == 0) return;
         AABB box = getBoundingBox();
         Vec3 from = box.getCenter();

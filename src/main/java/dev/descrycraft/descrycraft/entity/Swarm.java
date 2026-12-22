@@ -127,7 +127,7 @@ public final class Swarm {
                 if (drone.jet()) {
                     int power = Math.clamp((int) Math.ceil(10 * step.length() / drone.flightSpeed()), 1, 10);
                     drone.flyJet(key.level, step, power);
-                } else drone.move(MoverType.SELF, step);
+                } else drone.move(MoverType.SELF, drone.clipSling(drone.avoidScannedTerrain(step)));
             }
         }
         drone.setYRot(lead.getYRot());

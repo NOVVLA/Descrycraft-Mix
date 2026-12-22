@@ -1370,6 +1370,8 @@ public final class DroneController {
         }
 
         Vec3 before = drone.position();
+        Vec3 steered = drone.avoidScannedTerrain(drift);
+        if (steered.distanceToSqr(drift) > 1e-10) drift = steered;
         Vec3 allowed = drone.clipSling(drift);
         drone.move(MoverType.SELF, allowed);
         if (drone.horizontalCollision || drone.verticalCollision || allowed.distanceToSqr(drift) > 1.0E-10) {
