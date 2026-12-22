@@ -85,9 +85,17 @@ public final class ScanNavigation {
     private static double clearance(Vec3 from, Vec3 delta, List<AABB> obstacles) {
         double fraction = 1;
         for (var box : obstacles) {
-            // Escape is always allowed if a newly resolved surface overlaps the safety margin.
-            if (box.contains(from)) {
-                if (box.contains(from.add(delta))) fraction = 0;
+            // A sweep may resolve while the drone is in the margin. Only allow motion
+            // along or out of the nearest face, even if the lookahead clears the far side.
+            if (from.x >= box.minX && from.x <= box.maxX && from.y >= box.minY && from.y <= box.maxY
+                    && from.z >= box.minZ && from.z <= box.maxZ) {
+                double x = Math.min(from.x - box.minX, box.maxX - from.x);
+                double y = Math.min(from.y - box.minY, box.maxY - from.y);
+                double z = Math.min(from.z - box.minZ, box.maxZ - from.z);
+                double nearest = Math.min(x, Math.min(y, z));
+                if ((x == nearest && delta.x * (from.x - box.getCenter().x) < 0)
+                        || (y == nearest && delta.y * (from.y - box.getCenter().y) < 0)
+                        || (z == nearest && delta.z * (from.z - box.getCenter().z) < 0)) return 0;
                 continue;
             }
             var hit = box.clip(from, from.add(delta));

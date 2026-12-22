@@ -82,6 +82,10 @@ public final class ScanCheck {
         drone.navigation.receive(List.of(new AABB(9, 190, -100, 9.05, 210, 100)), 3);
         Vec3 stopped = drone.navigation.steer(drone, motion, 3);
         check(stopped.x < motion.x && stopped.length() < motion.length(), "Closed corridor did not brake");
+        var retreat = new Vec3(-.01, 0, 0);
+        var slide = new Vec3(0, 0, .02);
+        check(drone.navigation.steer(drone, retreat, 3).equals(retreat), "Cannot back out of margin");
+        check(drone.navigation.steer(drone, slide, 3).equals(slide), "Cannot slide along margin");
         check(drone.navigation.planes(23).isEmpty(), "Stale client geometry used");
         drone.navigation.clear();
         for (int i = 0; i < 4; i++) drone.navigation.observe(hits, i);
@@ -100,6 +104,7 @@ public final class ScanCheck {
         check(restored.scanOptions() == drone.scanOptions(), "Save lost filter settings");
         var grass = new BlockPos(8, 201, 10);
         var behind = grass.south();
+        level.setBlockAndUpdate(grass.below(), Blocks.DIRT.defaultBlockState());
         level.setBlockAndUpdate(grass, Blocks.SHORT_GRASS.defaultBlockState());
         level.setBlockAndUpdate(behind, Blocks.STONE.defaultBlockState());
         Vec3 eye = Vec3.atCenterOf(grass.north(2)).add(0, -.25, 0);
@@ -109,6 +114,7 @@ public final class ScanCheck {
         check(ScanFilter.clip(level, ray, 2 | 4 << 2).getBlockPos().equals(grass),
                 "Reflectance filter saw through rejected opaque geometry");
         level.removeBlock(grass, false);
+        level.removeBlock(grass.below(), false);
         level.removeBlock(behind, false);
         var wire = io.netty.buffer.Unpooled.buffer();
         try {
