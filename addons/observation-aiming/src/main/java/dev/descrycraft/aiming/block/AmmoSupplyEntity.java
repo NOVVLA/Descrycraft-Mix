@@ -3,6 +3,9 @@ package dev.descrycraft.aiming.block;
 import dev.descrycraft.aiming.AmmoComponents;
 import dev.descrycraft.aiming.ObservationAiming;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.server.level.ServerLevel;
@@ -46,6 +49,16 @@ public final class AmmoSupplyEntity extends BlockEntity {
     }
 
     private int capacity() { return ((AmmoSupplyBlock) getBlockState().getBlock()).capacity(); }
+
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        var tag = new CompoundTag();
+        tag.putInt("Rounds", rounds());
+        return tag;
+    }
+
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);

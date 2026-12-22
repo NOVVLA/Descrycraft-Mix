@@ -29,6 +29,7 @@ public final class AmmoSupplyBlock extends BaseEntityBlock {
         if (level.getBlockEntity(pos) instanceof AmmoSupplyEntity supply) {
             supply.applyComponentsFromItemStack(stack);
             supply.setChanged();
+            if (!level.isClientSide()) level.sendBlockUpdated(pos, state, state, UPDATE_CLIENTS);
         }
     }
 }

@@ -32,7 +32,9 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Matrix4f;
 
 public final class ClientSetup {
-    private static long lastShot = -2;
+    private static long lastShot = -2, drumChanged = -10;
+    private static int lightSlot = -1;
+    private static boolean mounted;
     private static BlockPos trenchScope;
     private static long lastTrenchShot = -2;
     private ClientSetup() {}
@@ -67,12 +69,20 @@ public final class ClientSetup {
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             trenchScope = null;
+            lightSlot = -1;
             lastShot = lastTrenchShot = -2;
             return;
         }
+        long now = mc.level.getGameTime();
+        var held = mc.player.getMainHandItem();
+        int slot = held.is(ObservationAiming.LIGHT_MG15.get()) ? mc.player.getInventory().getSelectedSlot() : -1;
+        boolean hasDrum = slot >= 0 && LightMG15Item.hasDrum(held);
+        if (slot != lightSlot || now < drumChanged) drumChanged = -10;
+        else if (hasDrum != mounted) drumChanged = now;
+        lightSlot = slot;
+        mounted = hasDrum;
         if (mc.gui.screen() != null
                 || !mc.options.getCameraType().isFirstPerson() || !mc.mouseHandler.isLeftPressed()) return;
-        long now = mc.level.getGameTime();
         if (now < lastShot) lastShot = -2;
         if (now < lastTrenchShot) lastTrenchShot = -2;
         if (usingLight()) {
@@ -164,8 +174,8 @@ public final class ClientSetup {
     private static void hand(RenderHandEvent event) {
         if (!(event.getItemStack().getItem() instanceof LightMG15Item)
                 && !(event.getItemStack().getItem() instanceof AssaultDrumItem)) return;
-        event.setCanceled(true);
         if (event.getHand() != InteractionHand.MAIN_HAND) return;
+        event.setCanceled(true);
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
         var pose = event.getPoseStack();
@@ -180,13 +190,17 @@ public final class ClientSetup {
             draw(event, "mg15_drum");
         } else {
             // ItemStackRenderState already divides model coordinates by 16.
-            pose.translate(.24F * side, -.29F, -.72F);
+            float age = (mc.level.getGameTime() - lastShot) + event.getPartialTick();
+            float shot = age >= 0 && age < 2 ? (float) Math.sin(age * Math.PI / 2) : 0;
+            float progress = Math.clamp(((mc.level.getGameTime() - drumChanged) + event.getPartialTick()) / 9F, 0F, 1F);
+            float change = (float) Math.sin(progress * Math.PI);
+            pose.translate(.24F * side, -.29F + .04F * change, -.72F + .027F * shot);
             pose.rotateDegrees(Axis.YP, side * 12);
+            pose.rotateDegrees(Axis.ZP, side * 21F * change);
+            pose.rotateDegrees(Axis.XP, shot * 1.7F);
             pose.scale(.64F, .64F, .64F);
             draw(event, "mg15_light_body");
             draw(event, "mg15_light_sight");
-            float age = (mc.level.getGameTime() - lastShot) + event.getPartialTick();
-            float shot = age >= 0 && age < 2 ? (float) Math.sin(age * Math.PI / 2) : 0;
             float bolt = shot * .075F;
             pose.pushPose();
             pose.translate(0, 0, bolt);
@@ -195,15 +209,17 @@ public final class ClientSetup {
             pose.popPose();
             pose.pushPose();
             pose.translate(0, 4F / 16F, 1.7F / 16F);
-            pose.rotateDegrees(Axis.XP, shot * 22);
+            pose.rotateDegrees(Axis.XP, shot * 3 + change * 14);
             pose.translate(0, -4F / 16F, -1.7F / 16F);
             draw(event, "mg15_light_cover");
             pose.popPose();
-            if (LightMG15Item.hasDrum(event.getItemStack())) {
+            if (mounted || progress < 1) {
+                float travel = mounted ? 1 - progress : progress;
+                travel = travel * travel * (3 - 2 * travel);
                 pose.pushPose();
-                pose.translate(.196F, .04F, .16F);
-                pose.scale(.36F, .36F, .36F);
-                draw(event, "mg15_drum");
+                pose.translate(.19F * travel, -.58F * travel, .05F * travel);
+                pose.rotateDegrees(Axis.ZP, -18F * travel);
+                draw(event, "mg15_mounted_drum");
                 pose.popPose();
             }
         }

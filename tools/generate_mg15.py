@@ -154,8 +154,39 @@ def body():
     return parts
 
 
+def ammunition():
+    # The loose item is centered. The installed drum uses the same profile at the feed port.
+    drum = []
+    for x, width, radius, material in [(0, 5.6, 5.4, "steel"), (2.86, .24, 5.57, "edge"),
+                                        (-2.86, .24, 5.57, "edge"), (3.11, .27, 4.45, "dark"),
+                                        (3.36, .26, 1.75, "steel"), (3.58, .28, .82, "brass")]:
+        for i in range(-3, 4):
+            half = radius * math.sqrt(1 - (i/3.5)**2)
+            drum.append(box(16-half, 16+half, 8+(i-.5)*radius/3.5, 8+(i+.5)*radius/3.5, width, material, x))
+    drum.extend([box(14, 18, 13.4, 14.75, 4.6, "dark"), box(13.7, 18.3, 14.75, 15.21, 4.9)])
+    model("mg15_drum", drum, False)
+    mounted = []
+    for part in drum:
+        lo, hi = part["from"], part["to"]
+        origin = (11.72, 7.21, 11.34)
+        a, b = [[o + .46*(v-8) for o, v in zip(origin, point)] for point in (lo, hi)]
+        mat = part["faces"]["east"]["texture"][1:]
+        mounted.append(box(24-b[2], 24-a[2], a[1], b[1], b[0]-a[0], mat, (a[0]+b[0])/2-8))
+    mounted.append(box(11.38, 13.92, 10.33, 11.15, 2.35, "dark", 2.47))
+    model("mg15_mounted_drum", mounted)
+    model("mg15_feed_link", [box(14.97, 16.61, 7.72, 8.28, .54, "brass"),
+                             box(16.61, 17.26, 7.82, 8.18, .36, "edge"),
+                             box(15.44, 15.92, 7.68, 8.32, 1.05, "dark")], False)
+    for name in ("item/mg15_100_round_belt", "block/mg15_loose_belt"):
+        path = ASSETS / "models" / (name + ".json")
+        data = json.loads(path.read_text())
+        data["textures"] = {key: "descryaiming:block/mg15/" + key for key in ("steel", "dark", "brass")}
+        write(path, data)
+
+
 def main():
     textures()
+    ammunition()
     shared = {
         "mg15_light_body": body(),
         "mg15_light_bolt": [box(6.4, 8.67, 10.14, 10.41, .14, "edge", 1.16)],
@@ -185,9 +216,13 @@ def main():
     for variant, optic, geometry in [("light", "mg15_light_sight", ring),
                                      ("trench", "mg15_trench_scope", scope)]:
         model(optic, geometry)
+        layers = [item(k)["model"] for k in [*shared, optic]]
+        if variant == "light":
+            layers.append({"type": "minecraft:condition", "property": "minecraft:has_component",
+                           "component": "descryaiming:rounds", "on_true": item("mg15_mounted_drum")["model"],
+                           "on_false": {"type": "minecraft:empty"}})
         write(ASSETS / "items" / f"mg15n_a_{variant}.json",
-              {"model": {"type": "minecraft:composite",
-                         "models": [item(k)["model"] for k in [*shared, optic]]}})
+              {"hand_animation_on_swap": False, "model": {"type": "minecraft:composite", "models": layers}})
         # Compatibility for resource packs referencing the old single-model paths.
         write(ASSETS / "models/item" / f"mg15n_a_{variant}.json",
               {"parent": "descryaiming:item/mg15_light_body"})

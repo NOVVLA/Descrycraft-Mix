@@ -26,6 +26,9 @@ def geometry(item):
     parts = graph.get("models", [graph])
     result = []
     for part in parts:
+        if part["type"] == "minecraft:condition":
+            assert part["component"] == "descryaiming:rounds"
+            part = part["on_true"]
         model = load("models", part["model"])
         while "elements" not in model:
             model = load("models", model["parent"])
@@ -104,6 +107,14 @@ def main():
     OUT.mkdir(exist_ok=True)
     light, trench, *ammo = [geometry("mg15" + suffix) for suffix in
                             ("n_a_light", "n_a_trench", "_assault_drum", "_loose_belt", "_100_round_belt")]
+    link = geometry("mg15_feed_link")
+    for i in range(10):
+        t = i / 10
+        shift = np.array([.097 + .5*t, .178 - .31*t - .38*t*(1-t), .20 + .30*t]) * 16
+        angle = np.arctan2(-.31 - .38 + .76*t, .5)
+        c, s = np.cos(angle), np.sin(angle)
+        rotation = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
+        trench.extend([(points @ rotation + shift, faces, textures) for points, faces, textures in link])
     sheet = Image.new("RGB", (1600, 1090), "#f7f6ef")
     draw = ImageDraw.Draw(sheet)
     draw.text((54, 34), "BERGMANN   /   MG 15 n.A.", font=font(38), fill="#233532")
@@ -115,11 +126,11 @@ def main():
         image = render(parts, yaw, pitch, 40, (1468, 916))
         sheet.paste(image.resize((734, 458), Image.Resampling.LANCZOS), (x, 174))
         image.save(OUT / ("mg15-light.png" if i else "mg15-emplacement-side.png"))
-    render(trench, -37, 18, 40, (1468, 916)).save(OUT / "mg15-emplacement-preview.png")
+    render(trench, 37, 18, 40, (1468, 916)).save(OUT / "mg15-emplacement-preview.png")
     for i, (parts, name) in enumerate(zip(ammo, ["ASSAULT DRUM", "LOOSE BELT", "100-ROUND BELT"])):
         x = 54 + 505*i
         draw.text((x, 686), f"0{i+3}    {name}", font=font(21), fill="#356757")
-        image = render(parts, 62, 19, 32, (964, 610))
+        image = render(parts, 34 if i == 0 else 62, 19, 32, (964, 610))
         sheet.paste(image.resize((482, 305), Image.Resampling.LANCZOS), (x, 730))
     sheet.save(OUT / "mg15-model-sheet.png")
     print("Verified two 32-unit MG15 assemblies and ammunition models")

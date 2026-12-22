@@ -72,6 +72,9 @@ public final class MG15Check {
             var target = MG15FireControl.muzzle(gun).add(facing.getUnitVec3().scale(3));
             long now = level.getGameTime();
             check(control.fire(level, player, found.getFirst(), target) && gun.rounds() == 99, "First shot failed for " + facing + ", remaining " + gun.rounds());
+            var supply = level.getBlockEntity(gun.feedPosition());
+            check(supply.getUpdatePacket() != null && supply.getUpdateTag(level.registryAccess())
+                    .getIntOr("Rounds", -1) == 99, "Belt state was not synchronized");
             check(!control.fire(level, player, found.getFirst(), target) && gun.rounds() == 99
                     && !gun.shotReady(now + 1) && gun.shotReady(now + 2), "Cooldown failed");
             level.removeBlock(gun.feedPosition(), false);

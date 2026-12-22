@@ -3,6 +3,7 @@ package dev.descrycraft.aiming.client;
 import com.mojang.math.Axis;
 import dev.descrycraft.aiming.ObservationAiming;
 import dev.descrycraft.aiming.block.MG15Entity;
+import dev.descrycraft.aiming.block.AmmoSupplyEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -22,13 +23,17 @@ import net.minecraft.world.phys.Vec3;
 public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15Renderer.State> {
     static final class State extends BlockEntityRenderState {
         float bolt, cover;
-        float rotation;
+        float rotation, beltTravel;
+        int links;
+        boolean crate;
+        final ItemStackRenderState link = new ItemStackRenderState();
     }
 
     public MG15Renderer(BlockEntityRendererProvider.Context context) {}
     @Override public State createRenderState() { return new State(); }
     @Override public AABB getRenderBoundingBox(MG15Entity gun) {
-        return new AABB(gun.getBlockPos()).expandTowards(gun.facing().getUnitVec3());
+        return new AABB(gun.getBlockPos()).expandTowards(gun.facing().getUnitVec3())
+                .minmax(new AABB(gun.feedPosition())).inflate(.09);
     }
 
     @Override public void extractRenderState(MG15Entity gun, State state, float partial,
@@ -38,7 +43,15 @@ public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15R
         float cycle = gun.getLevel() == null || gun.lastShot() < 0 ? 0
                 : (gun.getLevel().getGameTime() - gun.lastShot()) + partial;
         state.bolt = cycle >= 0 && cycle < 2 ? (float) Math.sin(cycle * Math.PI / 2) * .075F : 0;
-        state.cover = cycle >= 0 && cycle < .5F ? (float) Math.sin(cycle * Math.PI * 2) * 9 : 0;
+        state.cover = cycle >= 0 && cycle < .5F ? (float) Math.sin(cycle * Math.PI * 2) * 3 : 0;
+        state.links = 0;
+        if (gun.getLevel() != null && gun.getLevel().hasChunkAt(gun.feedPosition())
+                && gun.getLevel().getBlockEntity(gun.feedPosition()) instanceof AmmoSupplyEntity feed) {
+            state.links = Math.min(10, feed.rounds());
+            state.crate = feed.getBlockState().is(ObservationAiming.AMMO_BOX.get());
+            state.beltTravel = gun.lastShot() >= 0 && cycle >= 0 && cycle < 2 ? 1 - cycle / 2 : 0;
+            if (state.links > 0) resolve(state.link, "mg15_feed_link");
+        }
     }
 
     @Override public void submit(State state, com.mojang.blaze3d.vertex.PoseStack pose,
@@ -55,6 +68,16 @@ public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15R
         draw(pose, collector, state.lightCoords, "mg15_light_bolt");
         draw(pose, collector, state.lightCoords, "mg15_light_handle");
         pose.popPose();
+        // The last ten rounds visibly retract toward the feed port.
+        for (int i = 0; i < state.links; i++) {
+            float t = (i + state.beltTravel) / 10F;
+            float rise = state.crate ? .37F : -.31F;
+            pose.pushPose();
+            pose.translate(.097F + .5F*t, .178F + rise*t - .38F*t*(1-t), .20F + .30F*t);
+            pose.rotateDegrees(Axis.ZP, (float) Math.toDegrees(Math.atan2(rise - .38F + .76F*t, .5F)));
+            state.link.submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+            pose.popPose();
+        }
         pose.translate(0, 4F / 16F, 1.7F / 16F);
         pose.rotateDegrees(Axis.XP, state.cover);
         pose.translate(0, -4F / 16F, -1.7F / 16F);
@@ -64,11 +87,15 @@ public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15R
 
     private static void draw(com.mojang.blaze3d.vertex.PoseStack pose, SubmitNodeCollector collector,
                              int light, String name) {
+        var model = new ItemStackRenderState();
+        resolve(model, name);
+        model.submit(pose, collector, light, OverlayTexture.NO_OVERLAY, 0);
+    }
+
+    private static void resolve(ItemStackRenderState model, String name) {
         var stack = new ItemStack(ObservationAiming.LIGHT_MG15.get());
         stack.set(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath(ObservationAiming.ID, name));
-        var model = new ItemStackRenderState();
         var mc = Minecraft.getInstance();
         mc.getItemModelResolver().updateForTopItem(model, stack, ItemDisplayContext.NONE, mc.level, mc.player, 0);
-        model.submit(pose, collector, light, OverlayTexture.NO_OVERLAY, 0);
     }
 }
