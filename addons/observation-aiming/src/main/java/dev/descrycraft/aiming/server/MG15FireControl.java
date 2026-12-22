@@ -39,9 +39,11 @@ public final class MG15FireControl implements FireControlProvider {
                 var chunk = level.getChunkSource().getChunkNow(x, z);
                 if (chunk == null) continue;
                 for (var entity : chunk.getBlockEntities().values()) {
-                    if (!(entity instanceof MG15Entity gun) || !visited.add(gun.getBlockPos().asLong())) continue;
+                    if (!(entity instanceof MG15Entity gun)) continue;
                     if (Vec3.atCenterOf(camera).distanceToSqr(Vec3.atCenterOf(gun.getBlockPos())) > RANGE * RANGE) continue;
+                    if (!visited.add(gun.getBlockPos().asLong())) continue;
                     var feedPos = gun.feedPosition();
+                    if (!level.hasChunkAt(feedPos)) continue;
                     if (level.getBlockEntity(feedPos) instanceof AmmoSupplyEntity feed && feed.rounds() > 0)
                         found.add(new FireControlEndpoint(ID, gun.getBlockPos(), feed.rounds(),
                                 ((dev.descrycraft.aiming.block.AmmoSupplyBlock) level.getBlockState(feedPos).getBlock()).capacity()));
@@ -53,7 +55,7 @@ public final class MG15FireControl implements FireControlProvider {
 
     public static Vec3 muzzle(MG15Entity gun) {
         return Vec3.atCenterOf(gun.getBlockPos()).add(0, .15, 0)
-                .add(gun.facing().getUnitVec3().scale(1.42));
+                .add(gun.facing().getUnitVec3().scale(1.5));
     }
 
     @Override public boolean fire(ServerLevel level, ServerPlayer operator, FireControlEndpoint endpoint, Vec3 target) {

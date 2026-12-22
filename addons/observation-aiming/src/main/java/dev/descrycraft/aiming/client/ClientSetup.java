@@ -1,7 +1,6 @@
 package dev.descrycraft.aiming.client;
 
 import com.mojang.math.Axis;
-import dev.descrycraft.aiming.AmmoComponents;
 import dev.descrycraft.aiming.ObservationAiming;
 import dev.descrycraft.aiming.item.AssaultDrumItem;
 import dev.descrycraft.aiming.item.LightMG15Item;
@@ -33,13 +32,13 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Matrix4f;
 
 public final class ClientSetup {
-    private static long lastSent = -2, lastShot = -2;
+    private static long lastShot = -2;
     private static BlockPos trenchScope;
     private static long lastTrenchShot = -2;
     private ClientSetup() {}
 
     public static void register(IEventBus bus) {
-        PatrolScope.registerEmplacement(() -> trenchScope != null);
+        PatrolScope.registerEmplacement(() -> trenchScope != null && !usingLight());
         bus.addListener(ClientSetup::payloads);
         bus.addListener(ClientSetup::renderers);
         NeoForge.EVENT_BUS.addListener(ClientSetup::hand);
@@ -66,16 +65,26 @@ public final class ClientSetup {
 
     private static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         var mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.gui.screen() != null
+        if (mc.player == null || mc.level == null) {
+            trenchScope = null;
+            lastShot = lastTrenchShot = -2;
+            return;
+        }
+        if (mc.gui.screen() != null
                 || !mc.options.getCameraType().isFirstPerson() || !mc.mouseHandler.isLeftPressed()) return;
         long now = mc.level.getGameTime();
+        if (now < lastShot) lastShot = -2;
+        if (now < lastTrenchShot) lastTrenchShot = -2;
         if (usingLight()) {
-            if (now - lastSent < 2) return;
+            if (now - lastShot < 2 || LightMG15Item.rounds(mc.player.getUseItem()) == 0) return;
             ClientPacketDistributor.sendToServer(new LightShot());
-            lastSent = lastShot = now;
+            lastShot = now;
         } else if (trenchScope != null && now - lastTrenchShot >= 2 && mc.level.hasChunkAt(trenchScope)) {
-            var eye = mc.player.getEyePosition();
-            var ray = mc.player.getViewVector(1);
+            // Use the same optical axis (including shake) that produced the last displayed frame.
+            var camera = mc.gameRenderer.mainCamera();
+            var eye = camera.position();
+            var forward = camera.forwardVector();
+            var ray = new Vec3(forward.x(), forward.y(), forward.z());
             var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, eye.add(ray.scale(128)),
                     net.minecraft.world.level.ClipContext.Block.COLLIDER,
                     net.minecraft.world.level.ClipContext.Fluid.NONE,
@@ -93,7 +102,8 @@ public final class ClientSetup {
     }
 
     private static void fov(ViewportEvent.ComputeFov event) {
-        if (usingLight() || trenchScope != null) event.setFOV(event.getFOV() * .25F);
+        // PatrolScope already magnifies the mounted optic.
+        if (usingLight()) event.setFOV(event.getFOV() * .25F);
     }
 
     private static void hud(RenderGuiEvent.Post event) {
@@ -126,11 +136,11 @@ public final class ClientSetup {
     }
 
     private static void cameraAngles(ViewportEvent.ComputeCameraAngles event) {
-        if (trenchScope == null) return;
+        if (trenchScope == null || usingLight()) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null || !mc.level.hasChunkAt(trenchScope)) { trenchScope = null; return; }
         var state = mc.level.getBlockState(trenchScope);
-        if (!state.hasProperty(MG15Block.FACING)) { trenchScope = null; return; }
+        if (!state.is(ObservationAiming.MG15.get()) || state.getValue(MG15Block.PART)) { trenchScope = null; return; }
         double t = mc.level.getGameTime() + event.getPartialTick();
         float yawJitter = (float) (Math.sin(t * 1.17) * .38 + Math.sin(t * .37) * .29);
         float pitchJitter = (float) (Math.sin(t * .83) * .28 + Math.cos(t * .29) * .24);
@@ -171,20 +181,21 @@ public final class ClientSetup {
             pose.scale(1F, 1F, 2F);
             draw(event, "mg15_light_body");
             draw(event, "mg15_light_sight");
-            float shot = Math.max(0, 2 - (mc.player.tickCount + event.getPartialTick() - lastShot));
-            float bolt = (float) Math.sin(shot * Math.PI) * 2.5F;
+            float age = (mc.level.getGameTime() - lastShot) + event.getPartialTick();
+            float shot = age >= 0 && age < 2 ? (float) Math.sin(age * Math.PI / 2) : 0;
+            float bolt = shot * .075F;
             pose.pushPose();
             pose.translate(0, 0, bolt);
             draw(event, "mg15_light_bolt");
             draw(event, "mg15_light_handle");
             pose.popPose();
             pose.pushPose();
-            pose.translate(0, 14, 10);
+            pose.translate(0, 6F / 16F, 2F / 16F);
             pose.rotateDegrees(Axis.XP, shot * 22);
-            pose.translate(0, -14, -10);
+            pose.translate(0, -6F / 16F, -2F / 16F);
             draw(event, "mg15_light_cover");
             pose.popPose();
-            if (LightMG15Item.rounds(event.getItemStack()) > 0) {
+            if (LightMG15Item.hasDrum(event.getItemStack())) {
                 pose.pushPose();
                 pose.scale(1F, 1F, .5F);
                 draw(event, "mg15_drum");

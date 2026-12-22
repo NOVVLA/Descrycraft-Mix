@@ -5,11 +5,11 @@
   "block.descryaiming.mg15_loose_belt": "散装弹链",
   "item.descryaiming.mg15n_a_light": "MG15N.a（轻量化版）",
   "item.descryaiming.mg15_100_round_belt": "100 发弹链",
-  "item.descryaiming.mg15_assault_drum": "突击弹鼓（空）",
+  "item.descryaiming.mg15_assault_drum": "突击弹鼓",
   "item.descryaiming.no_belt": "背包中没有 100 发弹链",
   "item.descryaiming.drum_loaded": "弹链已转入突击弹鼓",
   "item.descryaiming.drum_empty": "请先将弹链转入弹鼓",
-  "item.descryaiming.drum_already": "枪上仍有弹药",
+  "item.descryaiming.drum_already": "枪上已有弹鼓，打空后潜行右键卸下",
   "item.descryaiming.no_drum": "请先装入突击弹鼓",
   "scope.descryaiming.trench": "MG15N.a 阵地瞄具 · 4×"
 }

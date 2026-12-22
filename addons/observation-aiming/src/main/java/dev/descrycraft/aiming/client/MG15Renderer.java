@@ -16,6 +16,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15Renderer.State> {
@@ -26,48 +27,39 @@ public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15R
 
     public MG15Renderer(BlockEntityRendererProvider.Context context) {}
     @Override public State createRenderState() { return new State(); }
+    @Override public AABB getRenderBoundingBox(MG15Entity gun) {
+        return new AABB(gun.getBlockPos()).expandTowards(gun.facing().getUnitVec3());
+    }
 
     @Override public void extractRenderState(MG15Entity gun, State state, float partial,
             Vec3 cameraPosition, ModelFeatureRenderer.CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(gun, state, partial, cameraPosition, breakProgress);
-        state.rotation = -gun.facing().toYRot();
+        state.rotation = 180F - gun.facing().toYRot();
         float cycle = gun.getLevel() == null || gun.lastShot() < 0 ? 0
-                : gun.getLevel().getGameTime() + partial - gun.lastShot();
+                : (gun.getLevel().getGameTime() - gun.lastShot()) + partial;
         state.bolt = cycle >= 0 && cycle < 2 ? (float) Math.sin(cycle * Math.PI / 2) * .075F : 0;
         state.cover = cycle >= 0 && cycle < .5F ? (float) Math.sin(cycle * Math.PI * 2) * 9 : 0;
     }
 
     @Override public void submit(State state, com.mojang.blaze3d.vertex.PoseStack pose,
             SubmitNodeCollector collector, CameraRenderState camera) {
-        drawPlaced(pose, collector, state.lightCoords, "mg15_light_body");
+        // Local -Z points down the barrel. Rotate the entire assembly about the root block.
         pose.pushPose();
-        rotatePlaced(pose);
-        pose.translate(0, 0, -state.bolt);
+        pose.translate(.5F, .5F, .5F);
+        pose.rotateDegrees(Axis.YP, state.rotation);
+        pose.translate(0, 0, -.5F);
+        pose.scale(1F, 1F, 2F);
+        draw(pose, collector, state.lightCoords, "mg15_light_body");
+        draw(pose, collector, state.lightCoords, "mg15_trench_scope");
+        pose.pushPose();
+        pose.translate(0, 0, state.bolt);
         draw(pose, collector, state.lightCoords, "mg15_light_bolt");
         draw(pose, collector, state.lightCoords, "mg15_light_handle");
         pose.popPose();
-        pose.pushPose();
-        rotatePlaced(pose);
-        pose.translate(0, 14F / 16F, 10F / 16F);
+        pose.translate(0, 6F / 16F, 2F / 16F);
         pose.rotateDegrees(Axis.XP, state.cover);
-        pose.translate(0, -14F / 16F, -10F / 16F);
+        pose.translate(0, -6F / 16F, -2F / 16F);
         draw(pose, collector, state.lightCoords, "mg15_light_cover");
-        pose.popPose();
-        drawPlaced(pose, collector, state.lightCoords, "mg15_trench_scope");
-    }
-
-    private static void rotatePlaced(com.mojang.blaze3d.vertex.PoseStack pose) {
-        pose.translate(.5F, 0, 1F);
-        pose.rotateDegrees(Axis.YP, 180F);
-        pose.translate(-.5F, 0, -1F);
-        pose.scale(1F, 1F, 2F);
-    }
-
-    private static void drawPlaced(com.mojang.blaze3d.vertex.PoseStack pose, SubmitNodeCollector collector,
-                                   int light, String name) {
-        pose.pushPose();
-        rotatePlaced(pose);
-        draw(pose, collector, light, name);
         pose.popPose();
     }
 

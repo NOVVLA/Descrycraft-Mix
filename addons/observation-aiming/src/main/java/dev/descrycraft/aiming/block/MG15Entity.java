@@ -25,7 +25,7 @@ public final class MG15Entity extends BlockEntity {
         return level != null && level.getBlockEntity(feedPosition()) instanceof AmmoSupplyEntity supply
                 ? supply.rounds() : 0;
     }
-    public boolean shotReady(long tick) { return tick - lastShot >= 2; }
+    public boolean shotReady(long tick) { return lastShot == Long.MIN_VALUE || tick - lastShot >= 2; }
     public void fired(long tick) {
         lastShot = tick;
         setChanged();

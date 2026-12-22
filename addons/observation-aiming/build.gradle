@@ -36,3 +36,10 @@ tasks.register('generateModMetadata', ProcessResources) {
 sourceSets.main.resources.srcDir tasks.named('generateModMetadata')
 neoForge.ideSyncTask tasks.named('generateModMetadata')
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// Keep dedicated-server regression checks out of normal builds and release jars.
+if (project.hasProperty('mg15SmokeTest')) {
+    sourceSets.main.java.srcDir('src/serverCheck/java')
+    neoForge.runs.server.gameDirectory = file('build/mg15-smoke')
+    tasks.named('runServer') { standardInput = System.in }
+}

@@ -2,9 +2,8 @@ package dev.descrycraft.aiming.item;
 
 import dev.descrycraft.aiming.AmmoComponents;
 import dev.descrycraft.aiming.ObservationAiming;
-import java.util.HashMap;
+import java.util.WeakHashMap;
 import java.util.Map;
-import java.util.UUID;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -25,19 +24,31 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 public final class LightMG15Item extends Item {
-    private static final Map<UUID, Long> LAST_SHOT = new HashMap<>();
+    private static final Map<ServerPlayer, Long> LAST_SHOT = new WeakHashMap<>();
     public LightMG15Item(Properties properties) { super(properties); }
     public static int rounds(ItemStack stack) { return stack.getOrDefault(AmmoComponents.ROUNDS.get(), 0); }
+    // A zero-valued component represents a mounted, spent drum. Absence means no drum.
+    public static boolean hasDrum(ItemStack stack) { return stack.has(AmmoComponents.ROUNDS.get()); }
+
     @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (player.isShiftKeyDown() && hasDrum(stack) && rounds(stack) == 0) {
+            if (!level.isClientSide()) {
+                stack.remove(AmmoComponents.ROUNDS.get());
+                player.getInventory().placeItemBackInInventory(new ItemStack(ObservationAiming.ASSAULT_DRUM.get()),
+                        net.minecraft.util.Prediction.SERVER_ONLY);
+                player.inventoryMenu.broadcastChanges();
+            }
+            return InteractionResult.CONSUME;
+        }
         if (player.getOffhandItem().is(ObservationAiming.ASSAULT_DRUM.get())) {
             var drum = player.getOffhandItem();
             if (AssaultDrumItem.rounds(drum) == 0) {
                 player.sendOverlayMessage(Component.translatable("item.descryaiming.drum_empty"));
                 return InteractionResult.FAIL;
             }
-            if (rounds(stack) > 0) {
+            if (hasDrum(stack)) {
                 player.sendOverlayMessage(Component.translatable("item.descryaiming.drum_already"));
                 return InteractionResult.FAIL;
             }
@@ -48,14 +59,8 @@ public final class LightMG15Item extends Item {
             }
             return InteractionResult.CONSUME;
         }
-        if (player.isShiftKeyDown() && rounds(stack) == 0) {
-            if (!level.isClientSide()) player.getInventory().placeItemBackInInventory(
-                    new ItemStack(ObservationAiming.ASSAULT_DRUM.get()), net.minecraft.util.Prediction.SERVER_ONLY);
-            stack.remove(AmmoComponents.ROUNDS.get());
-            return InteractionResult.CONSUME;
-        }
         if (rounds(stack) == 0) {
-            player.sendOverlayMessage(Component.translatable("item.descryaiming.no_drum"));
+            player.sendOverlayMessage(Component.translatable(hasDrum(stack) ? "item.descryaiming.drum_already" : "item.descryaiming.no_drum"));
             return InteractionResult.FAIL;
         }
         player.startUsingItem(hand);
@@ -72,8 +77,8 @@ public final class LightMG15Item extends Item {
         if (!(stack.getItem() instanceof LightMG15Item) || !player.isUsingItem()
                 || player.getUseItem() != stack || rounds(stack) <= 0) return;
         long now = player.level().getGameTime();
-        if (now - LAST_SHOT.getOrDefault(player.getUUID(), Long.MIN_VALUE / 2) < 2) return;
-        LAST_SHOT.put(player.getUUID(), now);
+        if (now - LAST_SHOT.getOrDefault(player, Long.MIN_VALUE / 2) < 2) return;
+        LAST_SHOT.put(player, now);
         var level = player.level();
         Vec3 from = player.getEyePosition();
         Vec3 look = player.getViewVector(1);
