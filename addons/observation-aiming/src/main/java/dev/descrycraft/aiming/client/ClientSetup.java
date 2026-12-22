@@ -173,12 +173,16 @@ public final class ClientSetup {
         pose.setIdentity();
         pose.mulPose(mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState
                 .viewRotationMatrix.invert(new Matrix4f()));
-        pose.translate(.30, -.22, -.46);
-        pose.scale(.052F, .052F, .052F);
+        float side = mc.player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;
         if (event.getItemStack().getItem() instanceof AssaultDrumItem) {
+            pose.translate(.28F * side, -.23F, -.61F);
+            pose.scale(.43F, .43F, .43F);
             draw(event, "mg15_drum");
         } else {
-            pose.scale(1F, 1F, 2F);
+            // ItemStackRenderState already divides model coordinates by 16.
+            pose.translate(.24F * side, -.29F, -.72F);
+            pose.rotateDegrees(Axis.YP, side * 12);
+            pose.scale(.64F, .64F, .64F);
             draw(event, "mg15_light_body");
             draw(event, "mg15_light_sight");
             float age = (mc.level.getGameTime() - lastShot) + event.getPartialTick();
@@ -190,14 +194,15 @@ public final class ClientSetup {
             draw(event, "mg15_light_handle");
             pose.popPose();
             pose.pushPose();
-            pose.translate(0, 6F / 16F, 2F / 16F);
+            pose.translate(0, 4F / 16F, 1.7F / 16F);
             pose.rotateDegrees(Axis.XP, shot * 22);
-            pose.translate(0, -6F / 16F, -2F / 16F);
+            pose.translate(0, -4F / 16F, -1.7F / 16F);
             draw(event, "mg15_light_cover");
             pose.popPose();
             if (LightMG15Item.hasDrum(event.getItemStack())) {
                 pose.pushPose();
-                pose.scale(1F, 1F, .5F);
+                pose.translate(.196F, .04F, .16F);
+                pose.scale(.36F, .36F, .36F);
                 draw(event, "mg15_drum");
                 pose.popPose();
             }

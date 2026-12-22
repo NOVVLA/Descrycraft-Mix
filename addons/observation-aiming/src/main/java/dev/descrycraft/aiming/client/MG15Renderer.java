@@ -48,7 +48,6 @@ public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15R
         pose.translate(.5F, .5F, .5F);
         pose.rotateDegrees(Axis.YP, state.rotation);
         pose.translate(0, 0, -.5F);
-        pose.scale(1F, 1F, 2F);
         draw(pose, collector, state.lightCoords, "mg15_light_body");
         draw(pose, collector, state.lightCoords, "mg15_trench_scope");
         pose.pushPose();
@@ -56,9 +55,9 @@ public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15R
         draw(pose, collector, state.lightCoords, "mg15_light_bolt");
         draw(pose, collector, state.lightCoords, "mg15_light_handle");
         pose.popPose();
-        pose.translate(0, 6F / 16F, 2F / 16F);
+        pose.translate(0, 4F / 16F, 1.7F / 16F);
         pose.rotateDegrees(Axis.XP, state.cover);
-        pose.translate(0, -6F / 16F, -2F / 16F);
+        pose.translate(0, -4F / 16F, -1.7F / 16F);
         draw(pose, collector, state.lightCoords, "mg15_light_cover");
         pose.popPose();
     }

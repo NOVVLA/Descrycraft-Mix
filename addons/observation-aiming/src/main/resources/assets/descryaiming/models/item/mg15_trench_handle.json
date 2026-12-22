@@ -1,9 +1,1 @@
-{
-  "parent":"minecraft:block/block",
-  "textures":{"steel":"minecraft:block/gray_concrete","dark":"minecraft:block/deepslate_tiles","edge":"minecraft:block/light_gray_concrete"},
-  "elements":[
-    {"from":[1,9,16],"to":[3,12,18],"faces":{"north":{"texture":"#dark"},"south":{"texture":"#steel"},"east":{"texture":"#steel"},"west":{"texture":"#dark"},"up":{"texture":"#edge"},"down":{"texture":"#dark"}}},
-    {"from":[0,7,15],"to":[2,10,17],"faces":{"north":{"texture":"#steel"},"south":{"texture":"#dark"},"east":{"texture":"#dark"},"west":{"texture":"#edge"},"up":{"texture":"#steel"},"down":{"texture":"#dark"}}},
-    {"from":[0,6,13],"to":[2,8,16],"faces":{"north":{"texture":"#dark"},"south":{"texture":"#edge"},"east":{"texture":"#dark"},"west":{"texture":"#steel"},"up":{"texture":"#steel"},"down":{"texture":"#dark"}}}
-  ]
-}
+{"parent":"descryaiming:item/mg15_light_handle"}
