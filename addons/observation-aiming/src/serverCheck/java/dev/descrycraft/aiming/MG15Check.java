@@ -44,11 +44,42 @@ public final class MG15Check {
         check(player.getInventory().countItem(drum) == 0, "New gun returned a drum");
         player.setShiftKeyDown(false);
         var loaded = new ItemStack(drum);
-        loaded.set(AmmoComponents.ROUNDS.get(), 100);
+        var belt = new ItemStack(ObservationAiming.AMMO_BELT.get());
+        player.getInventory().setItem(1, belt);
+        drum.finishUsingItem(loaded, level, player);
+        check(belt.isEmpty() && loaded.getOrDefault(AmmoComponents.ROUNDS.get(), 0) == 100,
+                "A full drum must consume exactly one belt");
         player.setItemInHand(InteractionHand.OFF_HAND, loaded);
         light.use(level, player, InteractionHand.MAIN_HAND);
         check(loaded.isEmpty() && LightMG15Item.rounds(stack) == 100, "Drum transfer failed");
-        stack.set(AmmoComponents.ROUNDS.get(), 0);
+        var spare = new ItemStack(drum);
+        spare.set(AmmoComponents.ROUNDS.get(), 100);
+        player.setItemInHand(InteractionHand.OFF_HAND, spare);
+        light.use(level, player, InteractionHand.MAIN_HAND);
+        check(!spare.isEmpty() && LightMG15Item.rounds(stack) == 100, "Overwrote mounted drum");
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        player.setPos(8.5, 220, 8.5);
+        light.use(level, player, InteractionHand.MAIN_HAND);
+        check(player.isUsingItem(), "Light MG15 failed to aim");
+        // Advance only the isolated test world's clock, then restore it before normal ticking.
+        var clock = event.getServer().getWorldData().overworldData();
+        long start = level.getGameTime();
+        try {
+            for (int shot = 0; shot < 100; shot++) {
+                clock.setGameTime(start + 2L * shot);
+                LightMG15Item.shoot(player);
+                check(LightMG15Item.rounds(stack) == 99 - shot, "Light shot " + shot);
+                clock.setGameTime(start + 2L * shot + 1);
+                LightMG15Item.shoot(player);
+                check(LightMG15Item.rounds(stack) == 99 - shot, "Light cooldown " + shot);
+            }
+            clock.setGameTime(start + 200);
+            LightMG15Item.shoot(player);
+            check(LightMG15Item.rounds(stack) == 0, "Empty drum underflow");
+        } finally {
+            clock.setGameTime(start);
+            player.stopUsingItem();
+        }
         check(LightMG15Item.hasDrum(stack), "Lost spent drum");
         player.setShiftKeyDown(true);
         light.use(level, player, InteractionHand.MAIN_HAND);
@@ -81,6 +112,6 @@ public final class MG15Check {
             level.removeBlock(pos, false);
             check(level.isEmptyBlock(pos.relative(facing)), "Front half not removed");
         }
-        System.out.println("Verified MG15 drum accounting, four facings, discovery, first shot and cooldown");
+        System.out.println("Verified MG15 100-shot drum cycle, four facings, discovery, first shot and cooldown");
     }
 }

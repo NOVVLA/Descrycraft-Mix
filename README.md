@@ -43,7 +43,12 @@
 
 在一台综合拍摄相机正下方贴一个原版侦测器，可识别为单目火控系统。它与悬臂测距仪都能接入附属模组 Descrycraft Mix - Observation and Aiming 的武器；单目系统不会显示或控制莱文斯无人机发射架。火控页面先点击顶部选择武器，再在画面中点击或按住鼠标射击。每次射击由服务端重新检查镜头视线和目标遮挡。
 
-附属模组目前包含 MG15N.a（阵地版）、MG15N.a（轻量化版）、MG15 弹药箱、散装弹链和突击弹鼓。阵地版只能放置，枪身右侧一格必须有供弹方块；轻量化版不能放置，只能手持开镜，使用防空环形瞄具。阵地版为 4 倍无分划镜，直接用枪开镜会有明显机械抖动，火控画面不继承这份抖动。
+附属模组的两种伯格曼 MG 15 n.A. 共用枪身。短弯枪托、长机匣、提把和带孔护筒参考了[实物图集的前两张侧视照](https://github.com/92alanc/weapons/tree/9bf12ac7a56b68c1f1052f6e4cc9de224c197158/feature-catalogue/src/ww1/assets/50)。两种瞄具和突击弹鼓保留了模组的玩法设计。
+
+- **阵地版** 占两格。站到枪托后方，沿枪口方向看，把弹药箱或散装弹链放在枪身后半段右侧相邻的一格。右键枪身切换 4 倍无分划镜，按住左键射击。直接开镜有机械抖动，火控画面不受影响。供弹只剩最后 10 发时，外露弹链会逐节缩短。
+- **轻量化版** 在背包中备好 100 发弹链，手持空突击弹鼓并按住右键 20 秒。将装好的弹鼓放在副手，主手拿枪右键安装。按住右键使用防空环形瞄具，按左键射击。打空后潜行右键取回弹鼓，再装下一只。未装鼓的枪无法退鼓。
+
+在仓库根目录运行 `python tools/generate_mg15.py` 可重新生成模型和贴图，运行 `python tools/render_mg15_models.py` 可核对尺寸并生成 `outputs/mg15-model-sheet.png`。两步需要 Pillow 和 NumPy。使用 JDK 25 先执行 `bash gradlew build`，再执行 `bash gradlew -p addons/observation-aiming build`。附属模组的独立回归命令是 `bash gradlew -p addons/observation-aiming -Pmg15SmokeTest=true runServer`，测试会在 `addons/observation-aiming/build/mg15-smoke` 中启动专用测试世界。看到 `Verified MG15` 后输入 `stop` 退出。
 
 **拍摄奖励** 任何玩家击杀被拍到的生物，经验掉落总量变为原来的 **15 倍**。同一只生物被多次拍到仍为 15 倍。原本不掉经验的生物仍不掉经验。
 
