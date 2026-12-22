@@ -45,6 +45,23 @@ public final class ScanCheck {
                 hits.add(GogglePayload.Splat.of(block, Vec3.atLowerCornerOf(block).add(0, (a+.5)/4, (b+.5)/4),
                         Direction.WEST, true, true, true, -1));
             }
+        var mixed = new ArrayList<>(hits.subList(0, 16));
+        var first = mixed.getFirst();
+        mixed.addFirst(GogglePayload.Splat.of(first.pos(), first.point(), Direction.WEST, true, false));
+        for (var order : List.of(mixed, mixed.reversed())) {
+            var nav = new ScanNavigation();
+            for (int i = 0; i < 3; i++) nav.observe(order, i);
+            check(nav.planes(2).isEmpty(), "Duplicate samples counted as separate sweeps");
+            nav.observe(order, 3);
+            check(nav.planes(3).size() == 1, "Focused weight depended on scan order");
+        }
+        var peripheral = mixed.stream().map(h -> GogglePayload.Splat.of(h.pos(), h.point(),
+                Direction.WEST, true, false)).toList();
+        var nav = new ScanNavigation();
+        for (int i = 0; i < 11; i++) nav.observe(peripheral, i);
+        check(nav.planes(10).isEmpty(), "Peripheral samples overcounted");
+        nav.observe(peripheral, 11);
+        check(nav.planes(11).size() == 1, "Peripheral samples never resolved");
         drone.navigation.observe(hits, 0);
         check(drone.navigation.planes(0).isEmpty(), "Single sweep formed an obstacle");
         check(drone.avoidScannedTerrain(motion).equals(motion), "Unresolved surface steered");

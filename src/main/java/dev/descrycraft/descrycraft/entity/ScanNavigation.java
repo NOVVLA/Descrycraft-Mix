@@ -14,7 +14,7 @@ public final class ScanNavigation {
     public static final int LIFETIME = 20 * 180;
     private record Face(BlockPos pos, int normal) {}
     private static final class Surface {
-        int exposure, cells, sweeps, lastPass = -1;
+        int exposure, cells, sweeps, lastPass = -1, passWeight;
         long last;
         double minU = 1, maxU, minV = 1, maxV;
         Vec3 point;
@@ -48,9 +48,15 @@ public final class ScanNavigation {
             surface.maxV = Math.max(surface.maxV, v);
             surface.cells |= 1 << (Math.clamp((int) (u * 4), 0, 3) + 4 * Math.clamp((int) (v * 4), 0, 3));
             if (surface.lastPass != sweep) {
-                surface.exposure += hit.focused() ? 3 : 1;
+                surface.passWeight = 0;
                 surface.sweeps++;
                 surface.lastPass = sweep;
+            }
+            // Near-field rays arrive first. Count only the strongest return per face per sweep.
+            int weight = hit.focused() ? 3 : 1;
+            if (weight > surface.passWeight) {
+                surface.exposure += weight - surface.passWeight;
+                surface.passWeight = weight;
             }
             surface.last = tick;
             surfaces.put(key, surface);
