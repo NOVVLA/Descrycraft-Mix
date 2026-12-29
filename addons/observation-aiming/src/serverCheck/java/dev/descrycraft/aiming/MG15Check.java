@@ -59,6 +59,21 @@ public final class MG15Check {
         check(!spare.isEmpty() && LightMG15Item.rounds(stack) == 100, "Overwrote mounted drum");
         player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
         player.setPos(8.5, 220, 8.5);
+        player.setYRot(0);
+        player.setOnGround(true);
+        var rest = player.blockPosition().south();
+        var before = level.getBlockState(rest);
+        try {
+            level.setBlockAndUpdate(rest, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            check(!LightMG15Item.braced(player), "Standing player braced");
+            player.setShiftKeyDown(true);
+            check(LightMG15Item.braced(player), "Missing crouched support");
+            level.setBlockAndUpdate(rest, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            check(!LightMG15Item.braced(player), "Braced without support");
+        } finally {
+            level.setBlockAndUpdate(rest, before);
+            player.setShiftKeyDown(false);
+        }
         light.use(level, player, InteractionHand.MAIN_HAND);
         check(player.isUsingItem(), "Light MG15 failed to aim");
         // Advance only the isolated test world's clock, then restore it before normal ticking.
@@ -66,6 +81,7 @@ public final class MG15Check {
         long start = level.getGameTime();
         try {
             for (int shot = 0; shot < 100; shot++) {
+                if (shot == 50) player.stopUsingItem();
                 clock.setGameTime(start + 2L * shot);
                 LightMG15Item.shoot(player);
                 check(LightMG15Item.rounds(stack) == 99 - shot, "Light shot " + shot);
@@ -87,6 +103,13 @@ public final class MG15Check {
         check(!LightMG15Item.hasDrum(stack) && player.getInventory().countItem(drum) == 1, "Drum duplication");
 
         var pos = new BlockPos(9, 220, 8);
+        level.setBlockAndUpdate(pos, ObservationAiming.AMMO_BOX.get().defaultBlockState());
+        var crate = (dev.descrycraft.aiming.block.AmmoSupplyEntity) level.getBlockEntity(pos);
+        check(crate.rounds() == 1200 && !crate.reload(), "Full crate accepted a belt");
+        for (int i = 0; i < 99; i++) check(crate.consume(), "Crate stopped feeding");
+        check(!crate.reload() && crate.rounds() == 1101, "Partial belt lost");
+        check(crate.consume() && crate.reload() && crate.rounds() == 1200, "Failed to refill crate");
+        level.removeBlock(pos, false);
         var far = pos.offset(-137, 0, 0);
         var near = far.east(16);
         var control = MG15FireControl.INSTANCE;
@@ -95,6 +118,10 @@ public final class MG15Check {
             level.setBlockAndUpdate(pos, state);
             level.setBlockAndUpdate(pos.relative(facing), state.setValue(MG15Block.PART, true));
             var gun = (MG15Entity) level.getBlockEntity(pos);
+            float base = facing.toYRot();
+            check(gun.yaw(base + 90) == base + 42 && gun.yaw(base - 90) == base - 42
+                    && gun.yaw(base + 360) == base && MG15Entity.pitch(-90) == -24
+                    && MG15Entity.pitch(90) == 15, "Traverse bounds " + facing);
             check(gun.shotReady(0) && gun.shotReady(24000), "First shot blocked");
             level.setBlockAndUpdate(gun.feedPosition(), ObservationAiming.LOOSE_BELT.get().defaultBlockState());
             var found = control.discover(player, List.of(far, near));

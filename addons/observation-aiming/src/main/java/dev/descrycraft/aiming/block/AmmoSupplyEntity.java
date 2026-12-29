@@ -31,11 +31,21 @@ public final class AmmoSupplyEntity extends BlockEntity {
 
     public boolean consume() {
         if (rounds() <= 0) return false;
-        rounds--;
+        change(-1);
+        return true;
+    }
+
+    public boolean reload() {
+        if (capacity() != CRATE_CAPACITY || rounds() + BELT_CAPACITY > capacity()) return false;
+        change(BELT_CAPACITY);
+        return true;
+    }
+
+    private void change(int delta) {
+        rounds += delta;
         setChanged();
         if (level instanceof ServerLevel server)
             server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
-        return true;
     }
 
     @Override protected void applyImplicitComponents(DataComponentGetter components) {

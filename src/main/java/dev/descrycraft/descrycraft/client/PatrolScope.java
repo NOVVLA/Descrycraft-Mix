@@ -37,17 +37,20 @@ public final class PatrolScope {
             .withColorTargetState(ColorTargetState.DEFAULT)
             .build();
 
-    private static TextureTarget lens, surround;
+    private static TextureTarget lens;
     private static java.util.function.BooleanSupplier emplacement = () -> false;
     private static final boolean CUSTOM_TERRAIN = net.neoforged.fml.ModList.get().isLoaded("sodium")
             || net.neoforged.fml.ModList.get().isLoaded("iris");
-    private static final Matrix4f saved = new Matrix4f();
-    private static boolean active, magnifying, wideReady, plain;
-    private static float sampleScale;
+    private static boolean active, emplacementView;
 
     public static void registerEmplacement(java.util.function.BooleanSupplier activeScope) {
         emplacement = activeScope;
     }
+    private static java.util.function.Function<Float, net.minecraft.world.phys.Vec3> eye = partial -> null;
+    public static void registerEye(java.util.function.Function<Float, net.minecraft.world.phys.Vec3> provider) {
+        eye = provider;
+    }
+    public static net.minecraft.world.phys.Vec3 emplacementEye(float partial) { return eye.apply(partial); }
     private static ProjectionMatrixBuffer projection;
     private static MappableRingBuffer background, overlay;
     private static float diameter, scale;
@@ -79,63 +82,37 @@ public final class PatrolScope {
         return entity.getBoundingBox().getCenter().add(entity.getPosition(partial).subtract(entity.position()));
     }
 
-    // A third-party terrain renderer owns its render passes. Alternate two real projections
-    // through that renderer instead of replaying its chunk buffers into a vanilla framebuffer.
+    // Sodium and Iris own their world passes. Sample their resolved scene every frame
+    // without changing the projection that will be presented outside the lens.
     public static void startFrame() {
         var mc = Minecraft.getInstance();
         var camera = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
         boolean mount = emplacement.getAsBoolean();
-        rendered = false;
+        active = rendered = false;
         if (mc.gui.hud.isHidden() || camera.isPanoramicMode || camera.hudFov <= 0
                 || (!mount && (!PatrolOverlay.firstPerson() || PatrolOverlay.aim() < .94F))) {
-            wideReady = magnifying = active = false;
             return;
         }
         var main = mc.gameRenderer.mainRenderTarget();
         if (main.height <= 0 || main.width <= 0) return;
-        if (mount != plain) wideReady = false;
-        plain = mount;
+        emplacementView = mount;
         diameter = mount ? .68F : Math.clamp(lensDiameter(camera.hudFov), .25F, .84F);
         scale = ZOOM / diameter;
         int size = Math.clamp((int) Math.ceil(main.height * diameter), 128, 1536);
-        if (lens == null || lens.width != size || lens.getColorTexture().getFormat() != main.getColorTexture().getFormat()
-                || surround != null && (surround.width != main.width || surround.height != main.height)) {
+        if (lens == null || lens.width != size || lens.getColorTexture().getFormat() != main.getColorTexture().getFormat()) {
             release();
             lens = new TextureTarget("Scope view", size, size, main.getColorTexture().getFormat(), GpuFormat.D32_FLOAT);
-            if (CUSTOM_TERRAIN) surround = new TextureTarget("Scope surround", main.width, main.height,
-                    main.getColorTexture().getFormat(), null);
             projection = new ProjectionMatrixBuffer("Scope view");
             background = uniform();
             overlay = uniform();
         }
         active = true;
-        sampleScale = scale;
-        magnifying = CUSTOM_TERRAIN && wideReady && !magnifying;
-        if (magnifying) {
-            surround.copyColorFrom(main);
-            var matrix = camera.projectionMatrix;
-            saved.set(matrix);
-            matrix.m00(matrix.m00() * scale).m11(matrix.m11() * scale);
-        }
     }
 
     public static boolean begin() { return active && !CUSTOM_TERRAIN; }
 
     public static void resolvedWorld() {
-        if (!active) return;
-        var renderer = Minecraft.getInstance().gameRenderer;
-        var main = renderer.mainRenderTarget();
-        if (magnifying) {
-            renderer.gameRenderState().levelRenderState.cameraRenderState.projectionMatrix.set(saved);
-            sampleScale = scale;
-            blit(true);
-            main.copyColorFrom(surround);
-            rendered = true;
-        } else if (CUSTOM_TERRAIN) {
-            surround.copyColorFrom(main);
-            if (!wideReady) blit(true);
-            wideReady = rendered = true;
-        } else if (!rendered) {
+        if (active && !rendered) {
             blit(true);
             rendered = true;
         }
@@ -190,8 +167,8 @@ public final class PatrolScope {
         var dst = sky ? lens : main;
         var ubo = sky ? background : overlay;
         try (var mapped = ubo.currentBuffer().map(false, true)) {
-            Std140Builder.intoBuffer(mapped.data()).putVec4(main.width, main.height, diameter, sampleScale)
-                    .putVec4(sky ? 1 : 0, PatrolOverlay.ready() ? 1 : 0, PatrolOverlay.aim(), plain ? 1 : 0);
+            Std140Builder.intoBuffer(mapped.data()).putVec4(main.width, main.height, diameter, scale)
+                    .putVec4(sky ? 1 : 0, PatrolOverlay.ready() ? 1 : 0, PatrolOverlay.aim(), emplacementView ? 1 : 0);
         }
         try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Patrol glass",
                 dst.getColorTextureView(), Optional.empty(), null, OptionalDouble.empty())) {
@@ -205,11 +182,7 @@ public final class PatrolScope {
     }
 
     public static void release() {
-        active = rendered = wideReady = magnifying = false;
-        if (surround != null) {
-            surround.destroyBuffers();
-            surround = null;
-        }
+        active = rendered = false;
         if (lens == null) return;
         lens.destroyBuffers();
         projection.close();
