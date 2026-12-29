@@ -1,0 +1,41 @@
+// Only applied by -PdescrycraftClientCheck. No saves, options or screenshots in run/ are touched.
+def checkRoot = layout.buildDirectory.dir('client-check')
+tasks.named('runClient') {
+    dependsOn 'clientCheckClasses'
+    doFirst {
+        def options = checkRoot.get().file('game/options.txt').asFile
+        if (!options.exists()) {
+            options.parentFile.mkdirs()
+            options.text = '''onboardAccessibility:false
+lang:en_us
+guiScale:2
+enableVsync:false
+maxFps:30
+soundCategory_master:0.0
+soundCategory_music:0.0
+'''
+        }
+    }
+}
+
+// An explicit, offline-friendly mode for testing menus with only the client jar's resources.
+// Normal clients and the full asset check retain ModDevGradle's regular asset preparation.
+if (providers.gradleProperty('descrycraftClientCheck').get() == 'embedded') {
+    def root = checkRoot.map { it.dir('assets') }
+    def index = root.map { it.file('indexes/embedded.json') }
+    def propertiesFile = root.map { it.file('assets.properties') }
+    def prepare = tasks.register('prepareClientCheckResources') {
+        outputs.files(index, propertiesFile)
+        doLast {
+            index.get().asFile.text = '{"objects":{}}'
+            def properties = new Properties()
+            properties.setProperty('asset_index', 'embedded')
+            properties.setProperty('assets_root', root.get().asFile.absolutePath)
+            propertiesFile.get().asFile.withOutputStream { properties.store(it, null) }
+        }
+    }
+    tasks.named('prepareClientRun') {
+        dependsOn prepare
+        assetProperties.set(propertiesFile)
+    }
+}

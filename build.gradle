@@ -13,12 +13,25 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
+// Keep the opt-in client smoke test out of the mod jar, including on a subsequent build.
+def clientCheck = providers.gradleProperty('descrycraftClientCheck')
+if (clientCheck.isPresent()) {
+    sourceSets.create('clientCheck') {
+        java.srcDir 'tools/client-check'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+
 neoForge {
     version = project.neo_version
 
     runs {
         client {
             client()
+            if (clientCheck.isPresent()) {
+                gameDirectory = file('build/client-check/game')
+                programArguments.addAll('--width', '640', '--height', '480')
+            }
         }
         server {
             server()
@@ -32,6 +45,7 @@ neoForge {
     mods {
         "${mod_id}" {
             sourceSet(sourceSets.main)
+            if (clientCheck.isPresent()) sourceSet(sourceSets.clientCheck)
         }
     }
 }
@@ -73,6 +87,10 @@ neoForge.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+if (clientCheck.isPresent()) {
+    apply from: 'tools/client-check.gradle'
 }
 
 if (project.hasProperty('descrycraftSmokeTest')) {
