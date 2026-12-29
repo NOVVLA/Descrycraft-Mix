@@ -1,8 +1,11 @@
 // Only applied by -PdescrycraftClientCheck. No saves, options or screenshots in run/ are touched.
 def checkRoot = layout.buildDirectory.dir('client-check')
+def result = checkRoot.map { it.file('result.txt') }
 tasks.named('runClient') {
     dependsOn 'clientCheckClasses'
     doFirst {
+        checkRoot.get().asFile.mkdirs()
+        result.get().asFile.text = 'RUNNING'
         def options = checkRoot.get().file('game/options.txt').asFile
         if (!options.exists()) {
             options.parentFile.mkdirs()
@@ -14,6 +17,11 @@ maxFps:30
 soundCategory_master:0.0
 soundCategory_music:0.0
 '''
+        }
+    }
+    doLast {
+        if (result.get().asFile.text != 'PASSED') {
+            throw new GradleException('The client stopped before the menu check finished.')
         }
     }
 }

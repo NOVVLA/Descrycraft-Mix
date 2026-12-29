@@ -75,6 +75,8 @@ public final class ClientMenuProbe {
                 require(page.getFocused().getRectangle().bottom() <= page.getRectangle().bottom(),
                         "Focused control still clipped");
                 click(screen, Component.translatable("descrycraft.config.tab.hud"));
+                require(screen.getFocused() == null || screen.children().contains(screen.getFocused()),
+                        "A detached tab retained focus");
             }
             case 5 -> {
                 require(editBox(screen).getValue().equals(original), "Wrong initial accent");
@@ -108,32 +110,82 @@ public final class ClientMenuProbe {
                 click(config, Component.translatable("descrycraft.config.tab.hud"));
                 editBox(config).setValue("#ABC");
                 editBox(config).setValue("#ABC1");
-                click(config, CommonComponents.GUI_DONE);
+            }
+            case 10 -> {
+                require(editBox(screen).getMessage().getString().contains("#RGB"), "Invalid input has no hint");
+                capture(mc, "settings-invalid.png");
+            }
+            case 11 -> {
+                click(screen, CommonComponents.GUI_DONE);
                 require(accent.get().equals(original), "A partial edit overwrote the accent");
                 var mod = ModList.get().getModContainerById(Descrycraft.MOD_ID).orElseThrow();
                 var factory = IConfigScreenFactory.getForMod(mod.getModInfo()).orElseThrow();
-                mc.gui.setScreen(factory.createScreen(mod, screen));
+                mc.gui.setScreen(factory.createScreen(mod, mc.gui.screen()));
             }
-            case 10 -> {
+            case 12 -> {
                 require(screen instanceof DescrycraftConfigScreen, "NeoForge config factory failed");
                 click(screen, Component.translatable("descrycraft.config.tab.hud"));
                 saved = original.equals("#00BBFF") ? "#7744AA" : "#00BBFF";
                 editBox(screen).setValue(saved.equals("#00BBFF") ? "#0bf" : "74a");
                 screen.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 27, 0));
             }
-            case 11 -> {
+            case 13 -> {
                 checkEntry(screen);
                 require(accent.get().equals(saved), "Escape did not apply the edit");
                 var path = mc.gameDirectory.toPath().resolve("config/descrycraft-client.toml");
                 require(Files.readString(path).contains("accentColor = \"" + saved + "\""), "Missing saved colour");
                 mc.options.guiScale().set(2);
             }
-            case 12 -> {
+            case 14 -> {
+                checkExternalChange(mc, screen);
+                checkInterruptedEdit(mc, screen);
+                checkDone(mc, screen);
+            }
+            case 15 -> {
                 checkEntry(screen);
+                var path = mc.gameDirectory.toPath().resolve("config/descrycraft-client.toml");
+                require(Files.readString(path).contains("accentColor = \"" + original + "\""), "Done did not save");
+                Files.writeString(mc.gameDirectory.toPath().resolve("../result.txt"), "PASSED");
                 System.out.println("CLIENT-CHECK PASSED");
                 mc.stop();
             }
         }
+    }
+
+    private static Screen openHud(Minecraft mc, Screen options) {
+        click(options, checkEntry(options));
+        Screen config = mc.gui.screen();
+        click(config, Component.translatable("descrycraft.config.tab.hud"));
+        return config;
+    }
+
+    private static void checkExternalChange(Minecraft mc, Screen options) {
+        var accent = DescrycraftConfig.CLIENT.hudAccentColor;
+        Screen config = openHud(mc, options);
+        // Simulate another client-side editor replacing a value while the menu is open.
+        accent.set("#112233");
+        click(config, CommonComponents.GUI_DONE);
+        require(accent.get().equals("#112233"), "An untouched field replaced an external edit");
+        config = openHud(mc, options);
+        click(config, Component.translatable("descrycraft.config.reset"));
+        accent.set(saved);
+        click(config, CommonComponents.GUI_CANCEL);
+        require(accent.get().equals(saved), "Cancel replaced an external edit");
+    }
+
+    private static void checkInterruptedEdit(Minecraft mc, Screen options) {
+        Screen config = openHud(mc, options);
+        click(config, Component.translatable("descrycraft.config.reset"));
+        require(!DescrycraftConfig.CLIENT.hudAccentColor.get().equals(saved), "No edit to interrupt");
+        mc.gui.setScreen(options);
+        require(DescrycraftConfig.CLIENT.hudAccentColor.get().equals(saved), "Interrupted preview leaked");
+    }
+
+    private static void checkDone(Minecraft mc, Screen options) {
+        Screen config = openHud(mc, options);
+        editBox(config).setValue(original);
+        click(config, CommonComponents.GUI_DONE);
+        require(DescrycraftConfig.CLIENT.hudAccentColor.get().equals(original), "Done lost the draft");
     }
 
     private static void tab(Screen screen) {

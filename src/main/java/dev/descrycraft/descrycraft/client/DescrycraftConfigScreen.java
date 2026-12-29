@@ -11,6 +11,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -19,6 +20,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -38,6 +40,9 @@ import static dev.descrycraft.descrycraft.client.ConfigLayout.ROW;
  */
 public final class DescrycraftConfigScreen extends Screen {
     private static final int SWATCH_SIZE = 18;
+    private static final int SWATCH_GAP = 5;
+    private static final String ACCENT = "descrycraft.config.hud.accent";
+    private static final Component COLOR_ERROR = Component.translatable(ACCENT + ".invalid");
     private static final int[] SWATCHES = {
             0x3BE8FF, 0x4CFF9E, 0xFFC24B, 0xFF5C5C, 0xB07BFF, 0xF2F5F7,
     };
@@ -61,7 +66,9 @@ public final class DescrycraftConfigScreen extends Screen {
     private int rowWidth;
     private int controlWidth;
     private EditBox hexBox;
+    private String initialColorText;
     private int previewColor;
+    private String previewHex;
 
     public DescrycraftConfigScreen(Screen parent) {
         super(Component.translatable("descrycraft.config.title"));
@@ -71,7 +78,7 @@ public final class DescrycraftConfigScreen extends Screen {
     @Override
     protected void init() {
         double scroll = page == null ? 0 : page.getScrollAmount();
-        String draft = hexBox == null ? null : hexBox.getValue();
+        String draft = hasColorDraft() ? hexBox.getValue() : null;
         hexBox = null;
         pageValues.clear();
         layout = ConfigLayout.fit(width, height);
@@ -101,6 +108,13 @@ public final class DescrycraftConfigScreen extends Screen {
             if (widget instanceof AbstractScrollArea area) area.setScrollAmount(scroll);
         });
         buildFooter();
+    }
+
+    @Override
+    public void setFocused(@Nullable GuiEventListener focused) {
+        // Mouse presses assign focus after the button runs. A tab or reset can have rebuilt
+        // the screen already, so don't leave a detached button handling the next key press.
+        if (focused == null || children().contains(focused)) super.setFocused(focused);
     }
 
     private void buildTabs() {
@@ -187,19 +201,33 @@ public final class DescrycraftConfigScreen extends Screen {
 
     private void buildHud() {
         var color = DescrycraftConfig.CLIENT.hudAccentColor;
-        previewColor = HudColor.parse(color.get(), DroneHud.DEFAULT_ACCENT);
-        String label = "descrycraft.config.hud.accent";
-        hexBox = new EditBox(font, controlWidth, ROW, Component.translatable(label));
+        initialColorText = HudColor.format(HudColor.parse(color.get(), DroneHud.DEFAULT_ACCENT));
+        hexBox = new EditBox(font, controlWidth, ROW, Component.translatable(ACCENT));
         // Reject overlong input instead of silently saving a truncated six-digit prefix.
         hexBox.setMaxLength(32);
-        hexBox.setValue(HudColor.format(previewColor));
         hexBox.setResponder(this::previewHex);
-        addRow(hexBox, color, label, "");
+        hexBox.setValue(initialColorText);
+        addRow(hexBox, color, ACCENT, "");
 
-        var choices = rows.addChild(LinearLayout.horizontal().spacing(5));
+        int paletteWidth = SWATCHES.length * (SWATCH_SIZE + SWATCH_GAP) - SWATCH_GAP;
+        var palette = rows.addChild(LinearLayout.horizontal().spacing(rowWidth - controlWidth - paletteWidth));
+        var choices = palette.addChild(LinearLayout.horizontal().spacing(SWATCH_GAP));
         for (int rgb : SWATCHES) {
             choices.addChild(new SwatchButton(rgb, () -> previewColor, this::pickColor));
         }
+        palette.addChild(new StringWidget(controlWidth, SWATCH_SIZE, COLOR_ERROR.copy().withColor(0xFF9999), font) {
+            @Override
+            public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float tick) {
+                if (previewColor < 0) {
+                    super.extractWidgetRenderState(g, mouseX, mouseY, tick);
+                    return;
+                }
+                int x = getX(), y = getY();
+                g.fill(x, y, x + 36, y + height, 0xFF141A1F);
+                g.fill(x + 2, y + 2, x + 34, y + height - 2, 0xFF000000 | previewColor);
+                g.text(getFont(), previewHex, x + 42, y + 5, 0xFFD9EFF3);
+            }
+        });
 
         addToggle(DescrycraftConfig.CLIENT.hudShowTelemetry, "descrycraft.config.hud.telemetry");
         addToggle(DescrycraftConfig.CLIENT.hudShowHints, "descrycraft.config.hud.hints");
@@ -279,10 +307,12 @@ public final class DescrycraftConfigScreen extends Screen {
     }
 
     private void previewHex(String text) {
-        int parsed = HudColor.parse(text, -1);
-        hexBox.setTextColor(parsed < 0 ? 0xFFFF8484 : 0xFFE0E0E0);
-        previewColor = parsed < 0
-                ? HudColor.parse(DescrycraftConfig.CLIENT.hudAccentColor.get(), DroneHud.DEFAULT_ACCENT) : parsed;
+        previewColor = HudColor.parse(text, -1);
+        previewHex = previewColor < 0 ? "" : HudColor.format(previewColor);
+        hexBox.setTextColor(previewColor < 0 ? 0xFFFF8484 : 0xFFE0E0E0);
+        MutableComponent message = Component.translatable(ACCENT);
+        if (previewColor < 0) message.append(CommonComponents.SPACE).append(COLOR_ERROR);
+        hexBox.setMessage(message);
     }
 
     private void pickColor(int rgb) {
@@ -290,14 +320,20 @@ public final class DescrycraftConfigScreen extends Screen {
         commitColor();
     }
 
+    private boolean hasColorDraft() {
+        return hexBox != null && !hexBox.getValue().equals(initialColorText);
+    }
+
     private void commitColor() {
-        if (hexBox == null) return;
+        // An untouched input must not overwrite a configuration reloaded in the meantime.
+        if (!hasColorDraft()) return;
         // A three-digit shorthand is also a prefix of a six-digit value. Never persist such a
         // prefix merely because it happened to be valid midway through an unfinished edit.
         int parsed = HudColor.parse(hexBox.getValue(), -1);
         var value = DescrycraftConfig.CLIENT.hudAccentColor;
-        if (parsed >= 0 && parsed != HudColor.parse(value.get(), DroneHud.DEFAULT_ACCENT)) {
-            update(value, HudColor.format(parsed));
+        if (parsed >= 0) {
+            if (parsed != HudColor.parse(value.get(), -1)) update(value, HudColor.format(parsed));
+            initialColorText = hexBox.getValue();
         }
     }
 
@@ -334,19 +370,32 @@ public final class DescrycraftConfigScreen extends Screen {
     }
 
     private void cancel() {
+        rollback();
+        minecraft.gui.setScreen(parent);
+    }
+
+    private void rollback() {
         hexBox = null;
+        if (edits.isEmpty()) return;
         edits.forEach((value, edit) -> {
             if (value.get().equals(edit.last)) edit.undo.run();
         });
         edits.clear();
         DescrycraftClient.applyClientConfig();
-        onClose();
+    }
+
+    @Override
+    public void removed() {
+        // A disconnect or another screen may replace this one without invoking onClose().
+        rollback();
+        super.removed();
     }
 
     @Override
     public void onClose() {
         commitColor();
         if (!edits.isEmpty()) DescrycraftConfig.CLIENT_SPEC.save();
+        edits.clear();
         minecraft.gui.setScreen(parent);
     }
 

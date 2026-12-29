@@ -196,6 +196,7 @@
   "descrycraft.config.detonation.tinnitusPitch": "耳鸣音高",
   "descrycraft.config.detonation.tinnitusPitch.tip": "调低可让耳鸣声不那么尖锐。",
   "descrycraft.config.hud.accent": "HUD 主色",
+  "descrycraft.config.hud.accent.invalid": "请输入 #RGB 或 #RRGGBB",
   "descrycraft.config.hud.accent.tip": "输入 #RRGGBB 或 #RGB，也可以选下方色块。不完整的输入不会保存。",
   "descrycraft.config.hud.telemetry": "飞行仪表",
   "descrycraft.config.hud.telemetry.tip": "在抬头显示中显示仪表。",

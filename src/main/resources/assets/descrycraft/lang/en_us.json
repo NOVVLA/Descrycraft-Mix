@@ -196,6 +196,7 @@
   "descrycraft.config.detonation.tinnitusPitch": "Tinnitus pitch",
   "descrycraft.config.detonation.tinnitusPitch.tip": "Lower values make the ringing less high-pitched.",
   "descrycraft.config.hud.accent": "HUD accent",
+  "descrycraft.config.hud.accent.invalid": "Use #RGB or #RRGGBB",
   "descrycraft.config.hud.accent.tip": "Enter #RRGGBB or #RGB, or choose a colour below. Incomplete edits are ignored.",
   "descrycraft.config.hud.telemetry": "Flight instruments",
   "descrycraft.config.hud.telemetry.tip": "Show the instruments on the HUD.",
