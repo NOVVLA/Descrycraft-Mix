@@ -20,6 +20,10 @@ if (clientCheck.isPresent()) {
         java.srcDir 'tools/client-check'
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
     }
+    // Exercise precisely what ships, with the harness alongside it, in a separate folder.
+    sourceSets.create('packagedClient') {
+        output.classesDirs.setFrom(tasks.named('jar').flatMap { it.archiveFile })
+    }
 }
 
 neoForge {
@@ -31,6 +35,9 @@ neoForge {
             if (clientCheck.isPresent()) {
                 gameDirectory = file('build/client-check/game')
                 programArguments.addAll('--width', '640', '--height', '480')
+                if (project.hasProperty('descrycraftCheckWorld')) {
+                    systemProperty 'descrycraft.checkWorld', 'true'
+                }
             }
         }
         server {
@@ -44,8 +51,12 @@ neoForge {
 
     mods {
         "${mod_id}" {
-            sourceSet(sourceSets.main)
-            if (clientCheck.isPresent()) sourceSet(sourceSets.clientCheck)
+            if (clientCheck.isPresent()) {
+                sourceSet(sourceSets.packagedClient)
+                sourceSet(sourceSets.clientCheck)
+            } else {
+                sourceSet(sourceSets.main)
+            }
         }
     }
 }

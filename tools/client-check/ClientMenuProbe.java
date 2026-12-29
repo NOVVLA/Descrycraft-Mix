@@ -37,6 +37,7 @@ public final class ClientMenuProbe {
     private static String original;
     private static String saved;
     private static CopperPlateProbe plates;
+    private static CopperItemProbe item;
 
     private ClientMenuProbe() {}
 
@@ -44,8 +45,14 @@ public final class ClientMenuProbe {
     public static void frame(RenderFrameEvent.Post event) throws IOException {
         Minecraft mc = Minecraft.getInstance();
         Screen screen = mc.gui.screen();
-        if (++frames > 2400) throw new AssertionError("Client check timed out on " + screen + " at " + step);
+        if (++frames > (item == null ? 2400 : 7200)) {
+            throw new AssertionError("Client check timed out on " + screen + " at " + step);
+        }
         if (saving || mc.gui.overlay() != null || frames % 5 != 0) return;
+        if (item != null) {
+            if (item.advance()) finish(mc);
+            return;
+        }
         if (step == 0 && !(screen instanceof TitleScreen)) return;
         if (plates != null && !plates.advance(screen)) return;
 
@@ -150,11 +157,20 @@ public final class ClientMenuProbe {
                 plates = new CopperPlateProbe(mc);
             }
             case 16 -> {
-                Files.writeString(mc.gameDirectory.toPath().resolve("../result.txt"), "PASSED");
-                System.out.println("CLIENT-CHECK PASSED");
-                mc.stop();
+                if (Boolean.getBoolean("descrycraft.checkWorld")) {
+                    item = new CopperItemProbe(mc);
+                    item.start(screen);
+                } else {
+                    finish(mc);
+                }
             }
         }
+    }
+
+    private static void finish(Minecraft mc) throws IOException {
+        Files.writeString(mc.gameDirectory.toPath().resolve("../result.txt"), "PASSED");
+        System.out.println("CLIENT-CHECK PASSED");
+        mc.stop();
     }
 
     private static Screen openHud(Minecraft mc, Screen options) {

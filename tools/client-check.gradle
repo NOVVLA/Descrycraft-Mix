@@ -2,7 +2,7 @@
 def checkRoot = layout.buildDirectory.dir('client-check')
 def result = checkRoot.map { it.file('result.txt') }
 tasks.named('runClient') {
-    dependsOn 'clientCheckClasses'
+    dependsOn 'jar', 'clientCheckClasses'
     doFirst {
         checkRoot.get().asFile.mkdirs()
         result.get().asFile.text = 'RUNNING'

@@ -1,10 +1,11 @@
 # Client menu check
 
-Use JDK 25 and the Gradle wrapper in the repository root. The optional probe starts Minecraft,
+Use JDK 25 and the Gradle wrapper in the repository root. The optional probe loads the built
+mod JAR alongside an isolated folder of test classes. It starts Minecraft,
 uses the vanilla Options shortcut and the NeoForge config factory, switches GUI scale, exercises
 keyboard navigation, and checks rollback and persistence. It then opens the copper plate viewer
 with a synthetic landscape, checks its texture lifetime, and compares two exported PNGs with
-the displayed pixels. It stops before entering any world.
+the displayed pixels. By default it stops before entering any world.
 
 ```sh
 ./gradlew -PdescrycraftClientCheck runClient
@@ -18,6 +19,12 @@ window icons are expected in this mode. It does not check a full resource instal
 LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless SDL_VIDEO_DRIVER=offscreen \
   ALSOFT_DRIVERS=null ./gradlew -PdescrycraftClientCheck=embedded runClient
 ```
+
+For the in-game item check, add `-PdescrycraftCheckWorld` to either command. This creates
+a new peaceful singleplayer flat world in `build/client-check/game/saves/`, gives its test
+player a copper camera with the synthetic exposure, uses the held item, checks the view
+and verifies that the item is unchanged upon returning to the game. It disconnects to the
+title screen. No existing world is opened, published to LAN or deleted.
 
 Look for `CLIENT-CHECK PASSED` and a successful build. Closing the game early fails the check.
 Screenshots and test preferences are under `build/client-check/game/`. Prints are in its

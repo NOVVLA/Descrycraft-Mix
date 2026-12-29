@@ -126,11 +126,11 @@ final class CopperPlateProbe {
         return ((DynamicTexture) texture).getPixels();
     }
 
-    private static Plate plate(ImmutableIntArray image) {
+    static Plate plate(ImmutableIntArray image) {
         return new Plate(0, new Photograph(0, List.of(), image, List.of()));
     }
 
-    private static ImmutableIntArray landscape() {
+    static ImmutableIntArray landscape() {
         int[] image = new int[Photograph.SIZE];
         for (int y = 0; y < Photograph.HEIGHT; y++) {
             for (int x = 0; x < Photograph.WIDTH; x++) {
