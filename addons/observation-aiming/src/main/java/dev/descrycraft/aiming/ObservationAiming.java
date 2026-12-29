@@ -37,11 +37,11 @@ public final class ObservationAiming {
     public static final DeferredBlock<AmmoSupplyBlock> AMMO_BOX = BLOCKS.registerBlock("mg15_ammo_box",
             p -> new AmmoSupplyBlock(p, AmmoSupplyEntity.CRATE_CAPACITY), () ->
                     net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
-                            .strength(2.5F, 6).sound(SoundType.METAL));
+                            .strength(2.5F, 6).noOcclusion().sound(SoundType.METAL));
     public static final DeferredBlock<AmmoSupplyBlock> LOOSE_BELT = BLOCKS.registerBlock("mg15_loose_belt",
             p -> new AmmoSupplyBlock(p, AmmoSupplyEntity.BELT_CAPACITY), () ->
                     net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
-                            .strength(0.4F).sound(SoundType.CHAIN));
+                            .strength(0.4F).noOcclusion().sound(SoundType.CHAIN));
     public static final DeferredItem<LightMG15Item> LIGHT_MG15 = ITEMS.registerItem("mg15n_a_light",
             LightMG15Item::new, () -> new net.minecraft.world.item.Item.Properties().stacksTo(1));
     public static final DeferredItem<MG15AmmoBeltItem> AMMO_BELT = ITEMS.registerItem("mg15_100_round_belt",

@@ -33,6 +33,13 @@ abstract class PeriscopeCameraMixin {
             setPosition(live.nextEye());
             return;
         }
+        if (player != null && camera.entity() == player && !camera.isDetached()) {
+            var mounted = dev.descrycraft.descrycraft.client.PatrolScope.emplacementEye(partial);
+            if (mounted != null) {
+                setPosition(mounted);
+                return;
+            }
+        }
         if (camera.entity() != player || camera.isDetached() || !PeriscopeItem.raised(player)) return;
         var lens = player.getPosition(partial).add(PeriscopeItem.lens(player).subtract(player.position()));
         if (PeriscopeItem.clear(player)) setPosition(lens);

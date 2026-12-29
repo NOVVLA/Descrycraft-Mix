@@ -39,7 +39,7 @@ public final class MG15FireControl implements FireControlProvider {
                 var chunk = level.getChunkSource().getChunkNow(x, z);
                 if (chunk == null) continue;
                 for (var entity : chunk.getBlockEntities().values()) {
-                    if (!(entity instanceof MG15Entity gun)) continue;
+                    if (!(entity instanceof MG15Entity gun) || gun.operator() != -1) continue;
                     if (Vec3.atCenterOf(camera).distanceToSqr(Vec3.atCenterOf(gun.getBlockPos())) > RANGE * RANGE) continue;
                     if (!visited.add(gun.getBlockPos().asLong())) continue;
                     var feedPos = gun.feedPosition();
@@ -60,7 +60,7 @@ public final class MG15FireControl implements FireControlProvider {
 
     @Override public boolean fire(ServerLevel level, ServerPlayer operator, FireControlEndpoint endpoint, Vec3 target) {
         if (!(level.getBlockEntity(endpoint.pos()) instanceof MG15Entity gun)
-                || !gun.getBlockState().is(ObservationAiming.MG15.get()) || !gun.shotReady(level.getGameTime()))
+                || gun.operator() != -1 || !gun.getBlockState().is(ObservationAiming.MG15.get()) || !gun.shotReady(level.getGameTime()))
             return false;
         var feedPos = gun.feedPosition();
         if (!level.hasChunkAt(feedPos) || !(level.getBlockEntity(feedPos) instanceof AmmoSupplyEntity feed)
@@ -80,6 +80,43 @@ public final class MG15FireControl implements FireControlProvider {
                 ClipContext.Fluid.NONE, CollisionContext.empty()));
         if (block.getType() != HitResult.Type.MISS
                 && block.getLocation().distanceToSqr(from) + .16 < target.distanceToSqr(from)) return false;
+        return discharge(level, operator, gun, feed, from, target);
+    }
+
+    static boolean manual(ServerLevel level, ServerPlayer operator, MG15Entity gun, AmmoSupplyEntity feed,
+                          Vec3 axis, Vec3 ray) {
+        Vec3 from = gun.pivot().add(axis.scale(1.5));
+        // Zero the bore on the optical axis at 48 blocks.
+        Vec3 up = Vec3.directionFromRotation(MG15Entity.pitch(operator.getXRot()) - 90, gun.yaw(operator.getYRot()));
+        Vec3 trajectory = ray.add(up.scale((13.41 / 16 - .65) / 48)).normalize();
+        Vec3 end;
+        var start = BlockPos.containing(from);
+        for (int reach = RANGE; ; reach -= 8) {
+            if (reach <= 0) return false;
+            end = from.add(trajectory.scale(reach));
+            var stop = BlockPos.containing(end);
+            if (level.hasChunksAt(BlockPos.min(start, stop), BlockPos.max(start, stop))) break;
+        }
+        // Ignore only our two occupied cells. Sweeping the barrel must not let it reach through walls.
+        var hit = level.clip(new ClipContext(gun.pivot(), end, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, CollisionContext.empty()) {
+            @Override public net.minecraft.world.phys.shapes.VoxelShape getBlockShape(
+                    net.minecraft.world.level.block.state.BlockState state,
+                    net.minecraft.world.level.BlockGetter world, BlockPos pos) {
+                if (pos.equals(gun.getBlockPos()) || pos.equals(gun.getBlockPos().relative(gun.facing())))
+                    return net.minecraft.world.phys.shapes.Shapes.empty();
+                return super.getBlockShape(state, world, pos);
+            }
+        });
+        if (hit.getType() != HitResult.Type.MISS) {
+            end = hit.getLocation();
+            if (end.subtract(from).dot(axis) <= 0) return false;
+        }
+        return discharge(level, operator, gun, feed, from, end);
+    }
+
+    private static boolean discharge(ServerLevel level, ServerPlayer operator, MG15Entity gun,
+                                     AmmoSupplyEntity feed, Vec3 from, Vec3 target) {
         var entity = ProjectileUtil.getEntityHitResult(level, operator, from, target,
                 new AABB(from, target).inflate(.25),
                 e -> e instanceof LivingEntity living && living.isAlive() && !living.isSpectator()

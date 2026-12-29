@@ -132,13 +132,10 @@ def body():
                   box(31.49, 31.92, 9.95, 10.85, .9),
                   box(31.92, 32, 10.15, 10.65, .5, "shadow"),
                   box(30.55, 31.52, 11.24, 11.48, .86),
-                  box(30.93, 31.29, 11.44, 13.54, .34, "dark"),
                   box(25.27, 25.58, 11.12, 11.77, .35, "dark")])
     for i in range(9):
         start = 15 + 1.78*i
         parts.append(box(start, start+.73, 9.71, 11.09, 1.42))
-    for i in range(4):
-        parts.append(box(30.99, 31.23, 11.75+i*.44, 11.9+i*.44, .36, "edge"))
 
     # Fixed carry handle over the jacket and a splayed bipod at the receiver joint.
     for start in (16.1, 19.58):
@@ -211,6 +208,10 @@ def main():
         a = math.radians(45*i)
         h = 13.53 + 1.11 * math.cos(a)
         ring.append(box(7.39, 7.66, h-.097, h+.097, .99, "steel", -1.11*math.sin(a), 45*i, "z"))
+    # The front post crosses the trench optic's axis at y=13.41.
+    ring.append(box(30.93, 31.29, 11.44, 13.54, .34, "dark"))
+    for i in range(4):
+        ring.append(box(30.99, 31.23, 11.75+i*.44, 11.9+i*.44, .36, "edge"))
     for name, geometry in shared.items():
         model(name, geometry)
     for variant, optic, geometry in [("light", "mg15_light_sight", ring),

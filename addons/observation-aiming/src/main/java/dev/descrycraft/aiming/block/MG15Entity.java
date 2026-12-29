@@ -14,6 +14,23 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
 public final class MG15Entity extends BlockEntity {
+    private int operator = -1;
+    public int operator() { return operator; }
+    public void operator(int id) {
+        operator = id;
+        if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
+    }
+
+    public float yaw(float angle) {
+        float base = facing().toYRot();
+        return base + Math.clamp(net.minecraft.util.Mth.wrapDegrees(angle - base), -42F, 42F);
+    }
+    public static float pitch(float angle) { return Math.clamp(angle, -24F, 15F); }
+
+    public net.minecraft.world.phys.Vec3 pivot() {
+        return net.minecraft.world.phys.Vec3.atCenterOf(worldPosition).add(0, .15, 0);
+    }
+
     private long lastShot = Long.MIN_VALUE;
 
     public MG15Entity(BlockPos pos, BlockState state) {
@@ -36,6 +53,7 @@ public final class MG15Entity extends BlockEntity {
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         var tag = new CompoundTag();
         tag.putLong("LastShot", lastShot == Long.MIN_VALUE ? -1 : lastShot);
+        tag.putInt("Operator", operator);
         return tag;
     }
     @Override public Packet<ClientGamePacketListener> getUpdatePacket() {
@@ -48,6 +66,7 @@ public final class MG15Entity extends BlockEntity {
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
+        operator = in.getIntOr("Operator", -1);
         long tick = in.getLongOr("LastShot", -1);
         lastShot = tick < 0 ? Long.MIN_VALUE : tick;
     }

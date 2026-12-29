@@ -23,7 +23,8 @@ import net.minecraft.world.phys.Vec3;
 public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15Renderer.State> {
     static final class State extends BlockEntityRenderState {
         float bolt, cover;
-        float rotation, beltTravel;
+        float rotation, pitch, beltTravel, sweep;
+        boolean inside;
         int links;
         boolean crate;
         final ItemStackRenderState link = new ItemStackRenderState();
@@ -33,13 +34,21 @@ public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15R
     @Override public State createRenderState() { return new State(); }
     @Override public AABB getRenderBoundingBox(MG15Entity gun) {
         return new AABB(gun.getBlockPos()).expandTowards(gun.facing().getUnitVec3())
-                .minmax(new AABB(gun.feedPosition())).inflate(.09);
+                .minmax(new AABB(gun.feedPosition())).inflate(1.15);
     }
 
     @Override public void extractRenderState(MG15Entity gun, State state, float partial,
             Vec3 cameraPosition, ModelFeatureRenderer.CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(gun, state, partial, cameraPosition, breakProgress);
         state.rotation = 180F - gun.facing().toYRot();
+        state.sweep = state.pitch = 0;
+        state.inside = ClientSetup.insideOptic(gun);
+        if (gun.getLevel() != null && gun.operator() != -1
+                && gun.getLevel().getEntity(gun.operator()) instanceof net.minecraft.world.entity.player.Player player) {
+            state.sweep = gun.yaw(player.getViewYRot(partial)) - gun.facing().toYRot();
+            state.rotation -= state.sweep;
+            state.pitch = MG15Entity.pitch(player.getViewXRot(partial));
+        }
         float cycle = gun.getLevel() == null || gun.lastShot() < 0 ? 0
                 : (gun.getLevel().getGameTime() - gun.lastShot()) + partial;
         state.bolt = cycle >= 0 && cycle < 2 ? (float) Math.sin(cycle * Math.PI / 2) * .075F : 0;
@@ -58,23 +67,30 @@ public final class MG15Renderer implements BlockEntityRenderer<MG15Entity, MG15R
             SubmitNodeCollector collector, CameraRenderState camera) {
         // Local -Z points down the barrel. Rotate the entire assembly about the root block.
         pose.pushPose();
-        pose.translate(.5F, .5F, .5F);
+        pose.translate(.5F, .65F, .5F);
         pose.rotateDegrees(Axis.YP, state.rotation);
-        pose.translate(0, 0, -.5F);
+        pose.rotateDegrees(Axis.XP, -state.pitch + state.bolt * 2);
+        pose.translate(0, -.15F, -.5F);
         draw(pose, collector, state.lightCoords, "mg15_light_body");
-        draw(pose, collector, state.lightCoords, "mg15_trench_scope");
+        if (!state.inside) draw(pose, collector, state.lightCoords, "mg15_trench_scope");
         pose.pushPose();
         pose.translate(0, 0, state.bolt);
         draw(pose, collector, state.lightCoords, "mg15_light_bolt");
         draw(pose, collector, state.lightCoords, "mg15_light_handle");
         pose.popPose();
         // The last ten rounds visibly retract toward the feed port.
+        // Express the fixed feed port in the moving receiver's local coordinates.
+        var port = new org.joml.Vector3f(.935F, state.crate ? -.13F : -.49F, 0)
+                .rotateY((float) Math.toRadians(state.sweep))
+                .rotateX((float) Math.toRadians(state.pitch)).add(0, .15F, .5F);
         for (int i = 0; i < state.links; i++) {
             float t = (i + state.beltTravel) / 10F;
-            float rise = state.crate ? .37F : -.31F;
+            float rise = port.y - .178F;
             pose.pushPose();
-            pose.translate(.097F + .5F*t, .178F + rise*t - .38F*t*(1-t), .20F + .30F*t);
-            pose.rotateDegrees(Axis.ZP, (float) Math.toDegrees(Math.atan2(rise - .38F + .76F*t, .5F)));
+            pose.translate(.097F + (port.x - .097F)*t, .178F + rise*t - .38F*t*(1-t), .20F + (port.z - .20F)*t);
+            pose.rotateDegrees(Axis.YP, (float) Math.toDegrees(Math.atan2(.20F - port.z, port.x - .097F)));
+            pose.rotateDegrees(Axis.ZP, (float) Math.toDegrees(Math.atan2(rise - .38F + .76F*t,
+                    Math.hypot(port.x - .097F, port.z - .20F))));
             state.link.submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
             pose.popPose();
         }

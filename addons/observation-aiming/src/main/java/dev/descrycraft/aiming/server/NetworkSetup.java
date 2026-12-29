@@ -8,7 +8,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class NetworkSetup {
     private NetworkSetup() {}
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1")
+        var registrar = event.registrar("2")
                 .playToServer(LightShot.TYPE, LightShot.STREAM_CODEC, LightShot::handle)
                 .playToServer(TrenchShot.TYPE, TrenchShot.STREAM_CODEC, TrenchShot::handle);
         if (net.neoforged.fml.loading.FMLEnvironment.getDist() == net.neoforged.api.distmarker.Dist.DEDICATED_SERVER)
