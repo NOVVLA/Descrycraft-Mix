@@ -36,6 +36,7 @@ public final class ClientMenuProbe {
     private static volatile boolean saving;
     private static String original;
     private static String saved;
+    private static CopperPlateProbe plates;
 
     private ClientMenuProbe() {}
 
@@ -46,6 +47,7 @@ public final class ClientMenuProbe {
         if (++frames > 2400) throw new AssertionError("Client check timed out on " + screen + " at " + step);
         if (saving || mc.gui.overlay() != null || frames % 5 != 0) return;
         if (step == 0 && !(screen instanceof TitleScreen)) return;
+        if (plates != null && !plates.advance(screen)) return;
 
         System.out.println("CLIENT-CHECK step " + step + " on " + screen + " " + screen.width + "x" + screen.height);
         var accent = DescrycraftConfig.CLIENT.hudAccentColor;
@@ -145,6 +147,9 @@ public final class ClientMenuProbe {
                 checkEntry(screen);
                 var path = mc.gameDirectory.toPath().resolve("config/descrycraft-client.toml");
                 require(Files.readString(path).contains("accentColor = \"" + original + "\""), "Done did not save");
+                plates = new CopperPlateProbe(mc);
+            }
+            case 16 -> {
                 Files.writeString(mc.gameDirectory.toPath().resolve("../result.txt"), "PASSED");
                 System.out.println("CLIENT-CHECK PASSED");
                 mc.stop();
@@ -222,10 +227,15 @@ public final class ClientMenuProbe {
         return entry;
     }
 
-    private static void click(Screen screen, Component label) {
-        click(screen, screen.children().stream().filter(AbstractWidget.class::isInstance)
-                .map(AbstractWidget.class::cast).filter(w -> w.getMessage().equals(label))
-                .findFirst().orElseThrow(() -> new AssertionError("Cannot find " + label)));
+    static AbstractWidget widget(Screen screen, Component label) {
+        // Vanilla decorates disabled buttons with a grey style. Match the translation itself.
+        return screen.children().stream().filter(AbstractWidget.class::isInstance)
+                .map(AbstractWidget.class::cast).filter(w -> w.getMessage().getContents().equals(label.getContents()))
+                .findFirst().orElseThrow(() -> new AssertionError("Cannot find " + label));
+    }
+
+    static void click(Screen screen, Component label) {
+        click(screen, widget(screen, label));
     }
 
     private static void click(Screen screen, AbstractWidget widget) {
@@ -236,7 +246,7 @@ public final class ClientMenuProbe {
         screen.mouseReleased(mouse);
     }
 
-    private static void capture(Minecraft mc, String name) {
+    static void capture(Minecraft mc, String name) {
         saving = true;
         Screenshot.grab(mc.gameDirectory, name, mc.gameRenderer.mainRenderTarget(), 1, message -> {
             System.out.println("CLIENT-CHECK " + message.getString());
@@ -244,7 +254,7 @@ public final class ClientMenuProbe {
         });
     }
 
-    private static void require(boolean condition, String message) {
+    static void require(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
     }
 }

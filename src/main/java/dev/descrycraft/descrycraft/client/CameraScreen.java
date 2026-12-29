@@ -17,7 +17,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -96,11 +95,7 @@ public final class CameraScreen extends Screen {
     }
 
     public static void inspect(Plate plate) {
-        var mc = Minecraft.getInstance();
-        var screen = new CameraScreen(new CameraAlbum(BlockPos.ZERO, Direction.NORTH, List.of(plate.exposure()), false,
-                List.of(BlockPos.ZERO), false, List.of()), plate);
-        mc.gui.setScreen(screen);
-        screen.show(0);
+        Minecraft.getInstance().gui.setScreen(new CopperPlateScreen(plate));
     }
 
     public static CameraScreen live() {
