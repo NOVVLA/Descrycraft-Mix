@@ -100,33 +100,12 @@ public final class DroneHud {
      * 退回默认色比崩溃体面得多。
      */
     public static int parseHexColor(String text, int fallback) {
-        if (text == null) {
-            return fallback;
-        }
-        String hex = text.trim();
-        if (hex.startsWith("#")) {
-            hex = hex.substring(1);
-        }
-        if (hex.length() == 3) {
-            StringBuilder wide = new StringBuilder(6);
-            for (int i = 0; i < 3; i++) {
-                wide.append(hex.charAt(i)).append(hex.charAt(i));
-            }
-            hex = wide.toString();
-        }
-        if (hex.length() != 6) {
-            return fallback;
-        }
-        try {
-            return Integer.parseInt(hex, 16) & 0xFFFFFF;
-        } catch (NumberFormatException e) {
-            return fallback;
-        }
+        return HudColor.parse(text, fallback);
     }
 
     /** 写成 {@code #RRGGBB}，供配置界面回填输入框。 */
     public static String toHexColor(int rgb) {
-        return String.format("#%06X", rgb & 0xFFFFFF);
+        return HudColor.format(rgb);
     }
 
     /** 按比例把颜色往白里提。用来从主色派生正文与次要文字色。 */
