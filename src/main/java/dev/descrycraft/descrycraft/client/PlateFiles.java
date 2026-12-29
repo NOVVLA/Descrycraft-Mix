@@ -1,22 +1,32 @@
 package dev.descrycraft.descrycraft.client;
 
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 /** Local copper prints. Only a detached raster reaches the encoder, never the item or its data. */
 final class PlateFiles {
     static final String FOLDER = "screenshots/descrycraft";
+    static final int WIDTH = 384, HEIGHT = 240;
     private static final DateTimeFormatter NAME = DateTimeFormatter.ofPattern("'copper-'uuuuMMdd-HHmmss", Locale.ROOT);
+    private static final Pattern FILE = Pattern.compile("copper-[0-9]{8}-[0-9]{6}(?:-[1-9][0-9]{0,9})?\\.png");
+    private static final int STAMP_LENGTH = "copper-00000000-000000".length();
+    private static final int MAX_BYTES = 1024 * 1024;
 
     private PlateFiles() {}
 
@@ -39,8 +49,46 @@ final class PlateFiles {
             try {
                 return Files.write(file, bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
             } catch (FileAlreadyExistsException ignored) {
-                // A second print from this second, or a previous session. Never overwrite it.
+                // Another export used this name. Never overwrite it.
             }
+        }
+    }
+
+    /** Only our own filename convention, newest first. Sort same-second copies numerically. */
+    static List<Path> list(Path game) throws IOException {
+        Path folder = game.resolve(FOLDER);
+        if (Files.notExists(folder, LinkOption.NOFOLLOW_LINKS)) return List.of();
+        if (!Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Not an album folder");
+        var order = Comparator.comparing((Path path) -> path.getFileName().toString().substring(0, STAMP_LENGTH))
+                .thenComparingInt(path -> path.getFileName().toString().length())
+                .thenComparing(path -> path.getFileName().toString());
+        try (var files = Files.list(folder)) {
+            return files.filter(PlateFiles::isPrint).sorted(order.reversed()).toList();
+        }
+    }
+
+    private static boolean isPrint(Path path) {
+        return FILE.matcher(path.getFileName().toString()).matches()
+                && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS);
+    }
+
+    /** Read one saved PNG off-thread. Reject oversized or replaced files before allocating pixels. */
+    static int[] load(Path path) throws IOException {
+        if (!isPrint(path)) throw new IOException("Missing or invalid copper print");
+        byte[] bytes;
+        try (var file = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
+            bytes = file.readNBytes(MAX_BYTES + 1);
+        }
+        if (bytes.length > MAX_BYTES) throw new IOException("Oversized copper print");
+        var reader = ImageIO.getImageReadersByFormatName("png").next();
+        try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
+            reader.setInput(input, true, true);
+            if (reader.getWidth(0) != WIDTH || reader.getHeight(0) != HEIGHT) {
+                throw new IOException("Unexpected copper print dimensions");
+            }
+            return reader.read(0).getRGB(0, 0, WIDTH, HEIGHT, null, 0, WIDTH);
+        } finally {
+            reader.dispose();
         }
     }
 }

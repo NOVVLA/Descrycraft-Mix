@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Difficulty;
@@ -47,6 +48,7 @@ final class CopperItemProbe {
                 .withDifficulty(Difficulty.PEACEFUL);
         mc.options.renderDistance().set(3);
         mc.options.simulationDistance().set(5);
+        mc.options.tutorialStep = TutorialSteps.NONE;
         System.out.println("CLIENT-CHECK opening new flat world " + id);
         mc.createWorldOpenFlows().createFreshLevel(id, settings, new WorldOptions(12345L, false, false),
                 WorldPresets::createTestWorldDimensions, parent);

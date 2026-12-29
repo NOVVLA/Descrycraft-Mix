@@ -1,0 +1,112 @@
+package dev.descrycraft.descrycraft.client;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.ComponentRenderUtils;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
+
+/** Common frame for the held copper plate and a single page of the local album. */
+abstract class CopperPrintScreen extends Screen {
+    private static final Identifier IMAGE = DescrycraftClient.id("copper_print");
+    private static final int COPPER = 0xFFEFA76F;
+    protected static final int PAPER = 0xFFF6DEC2;
+    protected static final int ERROR = 0xFFFF9285;
+    private final boolean fromWorld;
+
+    protected Component detail = Component.empty();
+    protected Component placeholder = Component.empty();
+    protected Component caption = Component.empty();
+    protected int captionColor = PAPER;
+    protected DynamicTexture print;
+
+    CopperPrintScreen(String titleKey) {
+        super(label(titleKey));
+        fromWorld = minecraft.level != null;
+    }
+
+    protected static Component label(String key, Object... args) {
+        return Component.translatable("camera.descrycraft." + key, args);
+    }
+
+    protected final Button action(int column, Component message, Button.OnPress handler) {
+        int w = Math.min(120, (width - 24) / 3);
+        int left = (width - 3 * w - 8) / 2;
+        return addRenderableWidget(Button.builder(message, handler)
+                .bounds(left + column * (w + 4), height - 28, w, 20).build());
+    }
+
+    protected final void showPrint(DynamicTexture texture) {
+        minecraft.getTextureManager().register(IMAGE, texture);
+        print = texture;
+    }
+
+    @Override
+    public Component getNarrationMessage() {
+        return title.copy().append(CommonComponents.SPACE).append(detail)
+                .append(CommonComponents.SPACE).append(print == null ? placeholder : caption);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void tick() {
+        if (fromWorld && (minecraft.level == null || minecraft.player == null || !minecraft.player.isAlive())) {
+            minecraft.gui.setScreen(null);
+        }
+    }
+
+    protected final void releasePrint() {
+        if (print != null) {
+            minecraft.getTextureManager().release(IMAGE);
+            print = null;
+        }
+    }
+
+    @Override
+    public void removed() {
+        releasePrint();
+        super.removed();
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float tick) {
+        g.fillGradient(0, 0, width, height, 0xFF30231E, 0xFF161617);
+    }
+
+    private FormattedCharSequence fit(Component message, int limit) {
+        return font.width(message) <= limit ? message.getVisualOrderText()
+                : ComponentRenderUtils.clipText(message, font, limit);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float tick) {
+        int right = width - 10 - font.width(detail);
+        g.text(font, fit(title, right - 18), 10, 7, COPPER, false);
+        g.text(font, detail, right, 7, PAPER, false);
+        g.fill(8, 19, width - 8, 20, 0x706C4933);
+
+        // Fit whole 8:5 prints in GUI pixels, leaving a fixed header and button area.
+        int scale = Math.clamp(Math.min((width - 32) / 8, (height - 80) / 5), 1, 96);
+        int w = 8 * scale, h = 5 * scale, x = (width - w) / 2, y = 28 + (height - 80 - h) / 2;
+        g.fill(x - 6, y - 5, x + w + 6, y + h + 7, 0xB0000000);
+        g.fillGradient(x - 5, y - 5, x + w + 5, y + h + 5, 0xFFD69259, 0xFF855035);
+        g.outline(x - 4, y - 4, w + 8, h + 8, 0xFF422819);
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF241A14);
+        if (print != null) {
+            g.blit(IMAGE, x, y, x + w, y + h, 0, 1, 0, 1);
+        } else {
+            g.centeredText(font, fit(placeholder, w - 8), width / 2, y + h / 2 - 5, PAPER);
+        }
+        g.centeredText(font, fit(caption, width - 16), width / 2, height - 42,
+                captionColor);
+        super.extractRenderState(g, mouseX, mouseY, tick);
+    }
+}

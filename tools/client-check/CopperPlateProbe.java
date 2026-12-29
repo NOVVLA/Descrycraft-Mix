@@ -1,6 +1,7 @@
 package dev.descrycraft.descrycraft.client;
 
 import com.google.common.primitives.ImmutableIntArray;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.descrycraft.descrycraft.camera.Photograph;
 import dev.descrycraft.descrycraft.camera.Photograph.Plate;
@@ -13,6 +14,8 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -24,6 +27,8 @@ final class CopperPlateProbe {
     private static final Component SAVE = Component.translatable("camera.descrycraft.plate.save");
     private static final Component SAVING = Component.translatable("camera.descrycraft.plate.saving");
     private static final Component SAVED = Component.translatable("camera.descrycraft.plate.saved");
+    private static final Component ALBUM = Component.translatable("camera.descrycraft.plate.album");
+    private static final Component PREVIOUS = Component.translatable("camera.descrycraft.plate.album.previous");
     private final Minecraft minecraft;
     private final Path folder;
     private final Set<Path> existing;
@@ -85,6 +90,39 @@ final class CopperPlateProbe {
             case 8 -> {
                 if (!verifyPrint()) return false;
                 System.out.println("CLIENT-CHECK copper prints passed including immediate close");
+                CameraScreen.inspect(Plate.NEW);
+                click(minecraft.gui.screen(), ALBUM);
+            }
+            case 9 -> {
+                require(screen instanceof CopperAlbumScreen, "No album on a blank plate");
+                if (!screen.getNarrationMessage().getString().endsWith(".png")) return false;
+                require(!widget(screen, PREVIOUS).active, "Album did not start on its newest page");
+                original = texture();
+                require(Arrays.equals(pixels, original.getPixels()), "Newest page differs from exported image");
+                capture(minecraft, "album-small.png");
+            }
+            case 10 -> {
+                require(screen.keyPressed(new KeyEvent(InputConstants.KEY_PAGEDOWN, 0, 0)), "Page Down failed");
+                require(original.isClosed(), "Page turn did not release old image");
+            }
+            case 11 -> {
+                if (!screen.getNarrationMessage().getString().endsWith(".png")) return false;
+                require(widget(screen, PREVIOUS).active, "Still on the first page after Page Down");
+                require(Arrays.equals(pixels, texture().getPixels()), "Previous print does not match");
+                require(screen.mouseScrolled(10, 10, 0, 1), "Wheel navigation failed");
+            }
+            case 12 -> {
+                if (!screen.getNarrationMessage().getString().endsWith(".png")) return false;
+                require(!widget(screen, PREVIOUS).active, "Wheel did not return to newest page");
+                original = texture();
+                click(screen, CommonComponents.GUI_BACK);
+                require(original.isClosed(), "Closing the album did not release its texture");
+                require(!widget(minecraft.gui.screen(), SAVE).active, "Album changed the held blank plate");
+                click(minecraft.gui.screen(), CommonComponents.GUI_DONE);
+            }
+            case 13 -> {
+                require(screen instanceof TitleScreen, "Album did not return to title");
+                System.out.println("CLIENT-CHECK local album pixels, Page Down, wheel and return passed");
                 return true;
             }
             default -> throw new AssertionError("Unexpected plate check step");

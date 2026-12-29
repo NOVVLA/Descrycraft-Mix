@@ -4,8 +4,9 @@ Use JDK 25 and the Gradle wrapper in the repository root. The optional probe loa
 mod JAR alongside an isolated folder of test classes. It starts Minecraft,
 uses the vanilla Options shortcut and the NeoForge config factory, switches GUI scale, exercises
 keyboard navigation, and checks rollback and persistence. It then opens the copper plate viewer
-with a synthetic landscape, checks its texture lifetime, and compares two exported PNGs with
-the displayed pixels. By default it stops before entering any world.
+with a synthetic landscape, checks its texture lifetime, compares two exported PNGs with
+the displayed pixels, and reopens them through the local album using the keyboard and
+mouse wheel. By default it stops before entering any world.
 
 ```sh
 ./gradlew -PdescrycraftClientCheck runClient
