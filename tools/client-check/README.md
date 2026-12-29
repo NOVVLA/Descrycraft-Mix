@@ -23,8 +23,8 @@ LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless SDL_VIDEO_DRIVER=offscreen \
 
 For the in-game item check, add `-PdescrycraftCheckWorld` to either command. This creates
 a new peaceful singleplayer flat world in `build/client-check/game/saves/`, gives its test
-player a copper camera with the synthetic exposure, uses the held item, checks the view
-and verifies that the item is unchanged upon returning to the game. It disconnects to the
+player a copper camera with the synthetic exposure, uses the held item, saves the print,
+opens its album and verifies that the item is unchanged upon returning to the game. It disconnects to the
 title screen. No existing world is opened, published to LAN or deleted.
 
 Look for `CLIENT-CHECK PASSED` and a successful build. Closing the game early fails the check.

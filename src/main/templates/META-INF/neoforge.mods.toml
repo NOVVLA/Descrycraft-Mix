@@ -8,6 +8,9 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="Dr0wse486, WHEVEN1924"
 description='''
+Inspect copper plates, save PNG prints and browse the local album from a held copper camera.
+Open Descrycraft Settings from Options or the NeoForge mod list.
+
 Adds a scout drone you can deploy, pilot remotely and throw to mark creatures.
 Right click to deploy, press V to link in / out, press G to throw one, R to recall.
 Fit modules at the Module Workbench to add a charge attack.
@@ -19,7 +22,7 @@ iconFile="descrycraft.png"
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"
-    versionRange="[21.1,)"
+    versionRange="[26.3,)"
     ordering="NONE"
     side="BOTH"
 

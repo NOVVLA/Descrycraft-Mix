@@ -7,7 +7,7 @@ runs/
 # ------------------------------------------------------------------- local toolchain
 # A JDK and a Gradle distribution downloaded for this machine only. Nobody cloning the
 # repo needs them: the Gradle wrapper fetches its own distribution, and the toolchain
-# resolver picks up a JDK 21 from the machine or downloads one. See README.
+# resolver picks up a JDK 25 from the machine or downloads one. See README.
 .tools/
 
 # ----------------------------------------------------------- local delivery staging

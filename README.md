@@ -2,7 +2,7 @@
 
 **Minecraft Java 版 26.3 · NeoForge · Java 25**
 
-**开发版 1.1.5** 新增[莱文斯无人机发射架](#莱文斯无人机发射架)、[机载算力模块](#人工智能更新)和[可选 FE 供电](#可选科技模组供电)。下方下载仍是正式版 1.0.0。[查看变更日志、代码入口和测试方法](CHANGELOG.md)
+**开发版 1.1.7-dev** 支持在小窗口里调整界面、撤销设置，并把铜版照片存进[本地相册](#设置与本地相册)。下方的公开下载仍是正式版 1.0.0。[查看变更日志](CHANGELOG.md)
 
 站在峡谷边，先把侦查无人机放下去。你可以沿着岩壁找洞口，悬停后转动云台看清远处的箱子，也可以戴上飞控眼镜，看一片黑暗的洞穴逐渐浮出青紫色的轮廓。按 **V** 回到自己的视角，无人机留在原地；按 **R**，才是把它收回来。
 
@@ -17,7 +17,21 @@
 
 把下载的 `Descrycraft-1.0.0.jar` 放进 **26.3 NeoForge 实例**的 `mods` 文件夹。联机时，服务器和每位玩家都要安装同一份文件。部分旧测试包也叫 1.0.0，更新时请替换旧包，不要同时加载两份。
 
-本页对应 [Mix 1.0.0 正式版](https://github.com/NOVVLA/Descrycraft-Mix/releases/tag/1.0.0)，构建使用 NeoForge 26.3.0.115。[本版源码](https://github.com/NOVVLA/Descrycraft-Mix/tree/1.0.0) 与 [26.3 开发分支](https://github.com/NOVVLA/Descrycraft-Mix/tree/dev/Drone-Flight-Overhaul) 都在这里；`main` 中的游戏代码仍是旧版 1.21.1。玩游戏请下载上面的 JAR，不要下载源码压缩包。
+公开发布的 [Mix 1.0.0](https://github.com/NOVVLA/Descrycraft-Mix/releases/tag/1.0.0) 和本分支开发版有不同的功能。[正式版源码](https://github.com/NOVVLA/Descrycraft-Mix/tree/1.0.0) 和 [26.3 开发分支](https://github.com/NOVVLA/Descrycraft-Mix/tree/dev/Drone-Flight-Overhaul) 可分别查阅。默认分支 `main` 仍为 1.21.1。
+
+使用本分支时，请在仓库根目录用 JDK 25 执行 `./gradlew build`，Windows 使用 `.\gradlew.bat build`。将 `build/libs/Descrycraft-1.1.7-dev.jar` 放入 Minecraft 26.3 的 NeoForge 实例。本分支以 NeoForge 26.3.0.115 构建和验证。请不要和旧版 JAR 同时加载。
+
+## 设置与本地相册
+
+从「选项 → Descrycraft 设置」或 NeoForge 的模组列表进入配置页。较窄的窗口会把侧栏改为两行标签。用滚轮或 Tab 浏览各项，悬停可查看默认值和范围。「重置本页」只恢复当前页的默认值。「取消」撤销本次打开后所有页面的改动。「完成」或 Esc 保存有效修改。这些选项只影响本机客户端。
+
+HUD 页可以选择预设色，或输入 `#RGB` 和 `#RRGGBB` 格式的颜色。输入 `#F91` 会显示对应的 `#FF9911` 色样。不完整的输入不会覆盖已有颜色。
+
+手持取回的铜版曝光相机，对空右键进入查看页。选择「保存 PNG」可把当前叠印保存到游戏实例里的 `screenshots/descrycraft/`，原图为 384×240 像素。文件只含图像，不含界面、坐标或物品数据。同秒重名会自动追加编号。空白和不完整的铜版无法保存，寿命用尽的完整铜版仍可导出。
+
+从任意铜版查看页进入「本地相册」，用按钮、滚轮或 Page Up / Page Down 翻页。相册按保存时间从新到旧排列，只读取此模组格式的本地 PNG。它不跟随存档或服务器同步。返回时手中铜版保持原样，保存的叠印也不能拆分为单次曝光。
+
+[运行客户端与单人世界检查](tools/client-check/README.md)
 
 ## 观察相机
 
@@ -240,7 +254,7 @@
 - `/descrycraft shake false`：关闭本机的镜头震动。改成 `true` 恢复，不带参数查看状态。
 - `/descrycraft doorinteract false`：关闭这个世界的无人机开门功能。改成 `true` 恢复，不带参数查看状态。
 - `/descrycraft dimension`：查看当前维度、上次记录和无人机状态。
-- 进服时提示版本不匹配，请确认双方使用同一份 JAR。1.0.0 正式版使用网络协议 9，当前 1.1.5 开发版使用协议 16。
+- 进服时提示版本不匹配，请确认双方使用同一份 JAR。1.0.0 正式版使用网络协议 9，当前 1.1.7-dev 使用协议 19。
 
 </details>
 

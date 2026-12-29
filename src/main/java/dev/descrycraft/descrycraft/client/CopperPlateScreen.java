@@ -88,8 +88,12 @@ final class CopperPlateScreen extends CopperPrintScreen {
         if (minecraft.gui.screen() == this) {
             updateButton();
             triggerImmediateNarration(true);
-        } else {
+        } else if (error != null) {
             SystemToast.addOrUpdate(minecraft.gui.toastManager(), RESULT, title, caption);
+        } else if (minecraft.level != null) {
+            // A toast here would cover the page counter if the player immediately reopened
+            // the album. Confirm background saves in the game's transient message area.
+            minecraft.gui.hud.setOverlayMessage(caption, false);
         }
     }
 }

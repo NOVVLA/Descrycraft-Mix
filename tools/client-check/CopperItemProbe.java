@@ -86,6 +86,22 @@ final class CopperItemProbe {
                 capture(mc, "plate-in-world.png");
             }
             case 3 -> {
+                click(mc.gui.screen(), Component.translatable("camera.descrycraft.plate.save"));
+            }
+            case 4 -> {
+                if (!mc.gui.screen().getNarrationMessage().getString().endsWith(".png")) return false;
+                click(mc.gui.screen(), Component.translatable("camera.descrycraft.plate.album"));
+            }
+            case 5 -> {
+                require(mc.gui.screen() instanceof CopperAlbumScreen, "The in-world album did not open");
+                if (!mc.gui.screen().getNarrationMessage().getString().endsWith(".png")) return false;
+                capture(mc, "album-in-world.png");
+            }
+            case 6 -> {
+                click(mc.gui.screen(), CommonComponents.GUI_BACK);
+                require(mc.gui.screen() instanceof CopperPlateScreen, "Album lost the held plate");
+                require(!widget(mc.gui.screen(), Component.translatable("camera.descrycraft.plate.saved")).active,
+                        "Returning to a saved plate allowed an accidental second save");
                 click(mc.gui.screen(), CommonComponents.GUI_DONE);
                 require(mc.gui.screen() == null && fixture.equals(mc.player.getMainHandItem().get(ModDataComponents.PLATE.get())),
                         "Inspecting changed the item");
@@ -93,11 +109,11 @@ final class CopperItemProbe {
                 mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
                 return false;
             }
-            case 4 -> {
+            case 7 -> {
                 if (mc.level != null || mc.getSingleplayerServer() != null || !(mc.gui.screen() instanceof TitleScreen)) {
                     return false;
                 }
-                System.out.println("CLIENT-CHECK held copper item and clean return to title passed");
+                System.out.println("CLIENT-CHECK held item, save, album and clean return to title passed");
                 return true;
             }
             default -> throw new AssertionError("Unexpected item check step");
