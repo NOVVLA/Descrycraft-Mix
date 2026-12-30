@@ -1,5 +1,12 @@
 # Client menu check
 
+Run `./gradlew build` first. The normal test task checks the assembled JAR against the
+current Gradle version, Minecraft range, mod metadata, icon, client entry points and both
+language files. It rejects duplicate entries and leaked client probe or test classes.
+Use `./gradlew test --tests '*PackagedClientTest'` to run only those packaging checks.
+The task reads the JAR selected by Gradle even if older versions are still in `build/libs/`.
+It needs no Minecraft window.
+
 Use JDK 25 and the Gradle wrapper in the repository root. The optional probe loads the built
 mod JAR alongside an isolated folder of test classes. It starts Minecraft,
 uses the vanilla Options shortcut and the NeoForge config factory, switches GUI scale, exercises

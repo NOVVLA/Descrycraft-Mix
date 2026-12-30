@@ -69,11 +69,20 @@ dependencies {
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation 'com.google.code.gson:gson:2.14.0'
+    testImplementation 'com.electronwill.night-config:toml:3.9.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.named('test') {
     useJUnitPlatform()
+    // Test the exact artifact Gradle just assembled, even with older dev jars in build/libs.
+    def artifact = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    inputs.file(artifact).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty 'descrycraft.testJar', project.relativePath(artifact.get().asFile)
+    systemProperty 'descrycraft.testId', mod_id
+    systemProperty 'descrycraft.testName', mod_name
+    systemProperty 'descrycraft.testVersion', mod_version
+    systemProperty 'descrycraft.testMinecraft', minecraft_version_range
 }
 
 // Expands ${...} placeholders inside src/main/templates into the final neoforge.mods.toml
