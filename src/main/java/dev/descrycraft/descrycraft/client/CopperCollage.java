@@ -3,7 +3,6 @@ package dev.descrycraft.descrycraft.client;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -13,7 +12,6 @@ record CopperCollage(int width, int height, int[] pixels) {
     static final int MAX = 6;
     private static final int MARGIN = 24, GUTTER = 16, ROW_GAP = 20;
     private static final int W = PlateFiles.WIDTH, H = PlateFiles.HEIGHT;
-    private static final int PAPER = 0xFFF2DFBA;
 
     static final class Selection {
         private final List<Path> files = new ArrayList<>(MAX);
@@ -75,19 +73,30 @@ record CopperCollage(int width, int height, int[] pixels) {
         var size = size(panels);
         int width = size.width(), height = size.height();
         var result = new CopperCollage(width, height, new int[width * height]);
-        Arrays.fill(result.pixels, PAPER);
-        result.outline(7, 7, width - 14, height - 14, 0xFFAA734B);
-        result.outline(10, 10, width - 20, height - 20, 0xFFD3B687);
+        CopperFrame.COPPER.paint(result, panels);
         for (int i = 0; i < prints.size(); i++) {
             result.mount(panels.get(i), PlateFiles.load(prints.get(i)));
         }
         return result;
     }
 
+    /** Keep the exact same developed prints even if an original changes after opening the preview. */
+    CopperCollage withFrame(CopperFrame frame, int count) {
+        var panels = layout(count);
+        if (!size(panels).equals(new Size(width, height))) throw new IllegalArgumentException("Wrong collage layout");
+        var result = new CopperCollage(width, height, new int[pixels.length]);
+        frame.paint(result, panels);
+        for (var panel : panels) {
+            for (int y = 0; y < panel.height(); y++) {
+                int row = (panel.y + y) * width + panel.x;
+                System.arraycopy(pixels, row, result.pixels, row, panel.width);
+            }
+        }
+        return result;
+    }
+
     private void mount(Panel panel, int[] original) {
         int w = panel.width, h = panel.height();
-        outline(panel.x - 3, panel.y - 3, w + 6, h + 6, 0xFFAA734B);
-        outline(panel.x - 1, panel.y - 1, w + 2, h + 2, 0xFF402616);
         for (int y = 0; y < h; y++) {
             int row = (panel.y + y) * width + panel.x;
             int src = (2 * y + 1) * H / (2 * h) * W;
@@ -105,13 +114,13 @@ record CopperCollage(int width, int height, int[] pixels) {
         if (alpha == 255) return color;
         int flat = 0xFF000000;
         for (int shift = 0; shift <= 16; shift += 8) {
-            int src = color >>> shift & 255, dst = PAPER >>> shift & 255;
+            int src = color >>> shift & 255, dst = CopperFrame.COPPER.paper >>> shift & 255;
             flat |= ((src * alpha + dst * (255 - alpha) + 127) / 255) << shift;
         }
         return flat;
     }
 
-    private void outline(int x, int y, int w, int h, int color) {
+    void outline(int x, int y, int w, int h, int color) {
         for (int dx = x; dx < x + w; dx++) {
             pixels[y * width + dx] = pixels[(y + h - 1) * width + dx] = color;
         }

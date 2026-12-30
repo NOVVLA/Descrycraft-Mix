@@ -70,6 +70,39 @@ class CopperCollageTest {
     }
 
     @Test
+    void allFramesKeepEveryPhotoPixelAndRestoreTheOriginalCopperBorder(@TempDir Path game) throws IOException {
+        var photos = new ArrayList<Path>();
+        for (int i = 0; i < 6; i++) {
+            int seed = i * 45673;
+            int[] pixels = IntStream.range(0, 384 * 240).map(n -> seed + n * 86983).toArray();
+            photos.add(PlateFiles.save(game, 384, 240, pixels, WHEN));
+        }
+        for (int count = 2; count <= 6; count++) {
+            var original = CopperCollage.compose(photos.subList(0, count));
+            var initial = original.pixels().clone();
+            var frame = CopperFrame.COPPER;
+            var current = original;
+            for (int change = 0; change < CopperFrame.values().length; change++) {
+                frame = frame.next();
+                current = current.withFrame(frame, count);
+                assertEquals(frame.paper, current.pixels()[0]);
+                assertEquals(original.width(), current.width());
+                assertEquals(original.height(), current.height());
+                for (var panel : CopperCollage.layout(count)) {
+                    for (int y = panel.y(); y < panel.y() + panel.height(); y++) {
+                        int start = y * original.width() + panel.x();
+                        int end = start + panel.width();
+                        assertEquals(-1, Arrays.mismatch(initial, start, end, current.pixels(), start, end));
+                    }
+                }
+            }
+            assertSame(CopperFrame.COPPER, frame);
+            assertArrayEquals(initial, current.pixels());
+            assertArrayEquals(initial, original.pixels());
+        }
+    }
+
+    @Test
     void eachLayoutCanBeReopenedWithoutTheOriginals(@TempDir Path game) throws IOException {
         var photos = new ArrayList<Path>();
         var other = game.resolve("source");
