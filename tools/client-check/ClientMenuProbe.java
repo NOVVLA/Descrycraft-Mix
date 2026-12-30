@@ -38,6 +38,7 @@ public final class ClientMenuProbe {
     private static String saved;
     private static CopperPlateProbe plates;
     private static CopperItemProbe item;
+    private static final Component CONFIGURE = Component.translatable("neoforge.screen.mods.button.config");
 
     private ClientMenuProbe() {}
 
@@ -54,7 +55,10 @@ public final class ClientMenuProbe {
             return;
         }
         if (step == 0 && !(screen instanceof TitleScreen)) return;
-        if (plates != null && !plates.advance(screen)) return;
+        if (plates != null) {
+            if (!plates.advance(screen)) return;
+            plates = null;
+        }
 
         System.out.println("CLIENT-CHECK step " + step + " on " + screen + " " + screen.width + "x" + screen.height);
         var accent = DescrycraftConfig.CLIENT.hudAccentColor;
@@ -157,7 +161,32 @@ public final class ClientMenuProbe {
                 require(Files.readString(path).contains("accentColor = \"" + original + "\""), "Done did not save");
                 plates = new CopperPlateProbe(mc);
             }
-            case 16 -> {
+            // Exercise the user's other entry point through the actual NeoForge mod list.
+            // Its sidebar and details panel need more than 320 horizontal GUI pixels.
+            case 16 -> mc.options.guiScale().set(1);
+            case 17 -> {
+                require(screen instanceof TitleScreen && screen.width == 640, "Expected a wide title screen");
+                click(screen, Component.translatable("fml.menu.mods"));
+            }
+            case 18 -> {
+                var search = screen.children().stream().filter(EditBox.class::isInstance)
+                        .map(EditBox.class::cast).findFirst().orElseThrow();
+                search.setValue("Descrycraft");
+                require(widget(screen, CONFIGURE).isActive(), "Mod list did not offer the Descrycraft config");
+            }
+            case 19 -> click(screen, CONFIGURE);
+            case 20 -> {
+                require(screen instanceof DescrycraftConfigScreen, "Mod list opened the wrong screen");
+                click(screen, CommonComponents.GUI_CANCEL);
+            }
+            case 21 -> {
+                widget(screen, CONFIGURE);
+                click(screen, CommonComponents.GUI_BACK);
+                mc.options.guiScale().set(2);
+            }
+            case 22 -> {
+                require(screen instanceof TitleScreen && screen.width == 320, "Mod list did not return to title");
+                System.out.println("CLIENT-CHECK NeoForge Mods, search, Configure, Cancel and Back passed");
                 if (Boolean.getBoolean("descrycraft.checkWorld")) {
                     item = new CopperItemProbe(mc);
                     item.start(screen);

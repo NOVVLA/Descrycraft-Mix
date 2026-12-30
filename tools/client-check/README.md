@@ -10,7 +10,8 @@ mouse wheel. It adds five synthetic landscapes so even a new album has two sheet
 opens the album from settings, closes a pending read, and covers a loading grid with a
 temporary NeoForge screen layer. It checks Home and End and then compares a selected
 print with the matching original. Finally it resizes the album and checks that Escape
-returns to the original draft. By default it
+returns to the original draft. It also opens Mods from the title screen, searches for
+Descrycraft, uses NeoForge's Config button and checks the return path. By default it
 stops before entering any world.
 
 ```sh
