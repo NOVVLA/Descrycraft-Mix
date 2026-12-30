@@ -81,14 +81,15 @@ class CopperCollageTest {
             var original = CopperCollage.compose(photos.subList(0, count));
             var initial = original.pixels().clone();
             var frame = CopperFrame.COPPER;
-            var current = original;
+            var current = new CopperCollage(original.width(), original.height(), initial.clone());
+            var panels = CopperCollage.layout(count);
             for (int change = 0; change < CopperFrame.values().length; change++) {
                 frame = frame.next();
-                current = current.withFrame(frame, count);
+                frame.paint(current::fill, current.width(), current.height(), panels);
                 assertEquals(frame.paper, current.pixels()[0]);
                 assertEquals(original.width(), current.width());
                 assertEquals(original.height(), current.height());
-                for (var panel : CopperCollage.layout(count)) {
+                for (var panel : panels) {
                     for (int y = panel.y(); y < panel.y() + panel.height(); y++) {
                         int start = y * original.width() + panel.x();
                         int end = start + panel.width();

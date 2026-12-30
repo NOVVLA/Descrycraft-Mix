@@ -2,7 +2,7 @@
 
 **Minecraft Java 版 26.3 · NeoForge · Java 25**
 
-**开发版 1.1.9-dev** 可在[本地相册](#设置与本地相册)中把铜版照片拼成旅行纪念图，保存后随时从「已存拼图」翻看。下方的公开下载仍是正式版 1.0.0。[查看变更日志](CHANGELOG.md)
+**开发版 1.1.10-dev** 可在[本地相册](#设置与本地相册)中把铜版照片拼成旅行纪念图，选一款像素相框，再从「已存拼图」放大查看。下方的公开下载仍是正式版 1.0.0。[查看变更日志](CHANGELOG.md)
 
 站在峡谷边，先把侦查无人机放下去。你可以沿着岩壁找洞口，悬停后转动云台看清远处的箱子，也可以戴上飞控眼镜，看一片黑暗的洞穴逐渐浮出青紫色的轮廓。按 **V** 回到自己的视角，无人机留在原地；按 **R**，才是把它收回来。
 
@@ -19,7 +19,7 @@
 
 公开发布的 [Mix 1.0.0](https://github.com/NOVVLA/Descrycraft-Mix/releases/tag/1.0.0) 和本分支开发版有不同的功能。[正式版源码](https://github.com/NOVVLA/Descrycraft-Mix/tree/1.0.0) 和 [26.3 开发分支](https://github.com/NOVVLA/Descrycraft-Mix/tree/dev/Drone-Flight-Overhaul) 可分别查阅。默认分支 `main` 仍为 1.21.1。
 
-本地开发版包含尚未推送的提交。请使用配套源码包，确认 `gradle.properties` 中的 `mod_version` 为 `1.1.9-dev`。在源码根目录用 JDK 25 执行 `./gradlew build`，Windows 使用 `.\gradlew.bat build`。将 `build/libs/Descrycraft-1.1.9-dev.jar` 放入 Minecraft 26.3 的 NeoForge 实例的 `mods` 文件夹。本版以 NeoForge 26.3.0.115 构建和验证。请不要和旧版 JAR 同时加载。
+本地开发版包含尚未推送的提交。请使用配套源码包，确认 `gradle.properties` 中的 `mod_version` 为 `1.1.10-dev`。在源码根目录用 JDK 25 执行 `./gradlew build`，Windows 使用 `.\gradlew.bat build`。将 `build/libs/Descrycraft-1.1.10-dev.jar` 放入 Minecraft 26.3 的 NeoForge 实例的 `mods` 文件夹。本版以 NeoForge 26.3.0.115 构建和验证。请不要和旧版 JAR 同时加载。
 
 ## 设置与本地相册
 
@@ -34,6 +34,8 @@ HUD 页可以选择预设色，或输入 `#RGB` 和 `#RRGGBB` 格式的颜色。
 相册打开时显示最新一张照片。点击「缩略图」可一次看六张，选中其中一张查看原图。使用按钮、滚轮或 Page Up / Page Down 翻页。Home 跳到最新照片，End 跳到最早照片。已损坏的文件会标为「无法读取」，仍可查看同一页的其他照片。
 
 选择「制作拼图」，依次选中 2 至 6 张照片。缩略图左上角的编号就是拼图顺序，选中后可以翻页继续挑选。再次点击已选照片可以取消，点击「清空选择」可以重新排列。点击「预览」检查排版，再选「保存 PNG」。返回选择页时，已选的照片仍会保留。
+
+预览页中间的按钮显示当前相框。点击「赤铜相框」可依次切换苔绿、星夜和樱花，再点一次回到赤铜。相框只改变照片周围的纸面和装饰。想保留两种样式，可以保存第一张后换框，再点一次「保存 PNG」。每次都会生成一份独立文件。
 
 拼图保留每张照片的完整画面。在三张布局中，第一张会占据左侧大格。选五张时，前两张会占据上排。新文件保存在 `screenshots/descrycraft/collage-日期-时间.png`，不修改原片，也不占用相册页码。
 
@@ -266,7 +268,7 @@ HUD 页可以选择预设色，或输入 `#RGB` 和 `#RRGGBB` 格式的颜色。
 - `/descrycraft shake false`：关闭本机的镜头震动。改成 `true` 恢复，不带参数查看状态。
 - `/descrycraft doorinteract false`：关闭这个世界的无人机开门功能。改成 `true` 恢复，不带参数查看状态。
 - `/descrycraft dimension`：查看当前维度、上次记录和无人机状态。
-- 进服时提示版本不匹配，请确认双方使用同一份 JAR。1.0.0 正式版使用网络协议 9，当前 1.1.9-dev 使用协议 19。
+- 进服时提示版本不匹配，请确认双方使用同一份 JAR。1.0.0 正式版使用网络协议 9，当前 1.1.10-dev 使用协议 19。
 
 </details>
 

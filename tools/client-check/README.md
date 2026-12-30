@@ -21,8 +21,10 @@ temporary NeoForge screen layer. It reloads the resource packs while viewing thu
 checks Home and End and then compares a selected
 print with the matching original. The collage check fills all six slots, checks that the
 next page blocks a seventh pick, clears the selection, then picks three prints across two
-pages, closes a preview while it loads, resizes the reopened preview, verifies the
-export pixel by pixel and checks that the original album is intact. It reopens the saved
+pages and closes a preview while it loads. It cycles through four borders on one texture,
+resizes the reopened preview, checks that saving locks the frame selector, and compares
+two different exports pixel by pixel. The first file and the original album must be
+unchanged after the second export. It reopens the saved
 collage through My collages, compares every pixel, changes GUI scale, turns pages and
 returns to the original print. For a single print and a saved collage it opens Zoom,
 checks wheel, drag and keyboard controls, and makes sure that leaving the detail view

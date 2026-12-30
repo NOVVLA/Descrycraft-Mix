@@ -29,6 +29,11 @@ final class CopperCollageProbe {
     private final List<Path> before;
     private NativeImage image;
     private int[] exported;
+    private CopperCollage expected;
+    private CopperFrame frame = CopperFrame.COPPER;
+    private int frameChanges;
+    private Path firstVariant;
+    private byte[] firstBytes;
     private Path newest;
     private int step;
 
@@ -87,6 +92,7 @@ final class CopperCollageProbe {
                 click(screen, PREVIEW);
                 var loading = mc.gui.screen();
                 require(loading instanceof CopperCollageScreen && !widget(loading, SAVE).active, "Invalid loading state");
+                require(!widget(loading, frameLabel()).active, "Can change frame while loading");
                 click(loading, CommonComponents.GUI_BACK);
                 require(mc.gui.screen() == screen, "Closing a preview did not restore the selection");
                 click(screen, PREVIEW);
@@ -96,32 +102,54 @@ final class CopperCollageProbe {
                 var preview = (CopperCollageScreen) screen;
                 if (preview.print == null) return false;
                 image = preview.print.getPixels();
-                var expected = CopperCollage.compose(List.of(originals.get(1), originals.get(0), originals.get(6)));
+                expected = CopperCollage.compose(List.of(originals.get(1), originals.get(0), originals.get(6)));
                 require(Arrays.equals(expected.pixels(), image.getPixels()), "Mixed up picks across pages");
                 capture(mc, "collage-preview.png");
             }
-            case 7 -> mc.options.guiScale().set(1);
+            case 7 -> {
+                if (frameChanges == 1 || frameChanges == 2 || frameChanges == 3) {
+                    capture(mc, "frame-" + frame.key + ".png");
+                }
+                if (frameChanges < 6) {
+                    changeFrame(screen);
+                    frameChanges++;
+                    return false;
+                }
+                require(frame == CopperFrame.NIGHT, "Unexpected frame cycle");
+                mc.options.guiScale().set(1);
+            }
             case 8 -> {
-                require(screen.width == 640 && !image.isClosed(), "Resize lost the collage");
+                require(screen.width == 640 && !image.isClosed() && widget(screen, frameLabel()).active
+                        && Arrays.equals(image.getPixels(), expected.pixels()), "Resize lost the selected frame");
                 capture(mc, "collage-wide.png");
             }
             case 9 -> {
                 click(screen, SAVE);
-                require(!widget(screen, Component.translatable("camera.descrycraft.plate.saving")).active,
-                        "Repeated export was not blocked");
+                require(!widget(screen, Component.translatable("camera.descrycraft.plate.saving")).active
+                        && !widget(screen, frameLabel()).active, "Can edit or repeat an export in progress");
             }
             case 10 -> {
                 if (!screen.getNarrationMessage().getString().endsWith(".png")) return false;
                 var added = collages().stream().filter(path -> !before.contains(path)).toList();
-                require(added.size() == 1, "A collage export must create one PNG");
-                newest = added.getFirst();
+                require(added.size() == (firstVariant == null ? 1 : 2), "An export must create one new PNG");
+                newest = added.stream().filter(path -> !path.equals(firstVariant)).findFirst().orElseThrow();
                 exported = image.getPixels();
                 try (var decoded = NativeImage.read(Files.readAllBytes(newest))) {
                     require(image.getWidth() == decoded.getWidth() && image.getHeight() == decoded.getHeight()
                             && Arrays.equals(exported, decoded.getPixels()), "Saved collage differs from preview");
                     System.out.println("CLIENT-CHECK cross-page collage verified " + decoded.getWidth() + "x"
-                            + decoded.getHeight() + " " + added.getFirst().getFileName());
+                            + decoded.getHeight() + " " + frame.key + " " + newest.getFileName());
                 }
+                if (firstVariant == null) {
+                    firstVariant = newest;
+                    firstBytes = Files.readAllBytes(newest);
+                    changeFrame(screen);
+                    require(widget(screen, SAVE).active, "Cannot save a second style");
+                    click(screen, SAVE);
+                    return false;
+                }
+                require(Arrays.equals(firstBytes, Files.readAllBytes(firstVariant)), "Second style replaced the first");
+                System.out.println("CLIENT-CHECK four frames on the same texture and two independent PNGs passed");
                 require(originals.equals(PlateFiles.list(game)), "Collage replaced an album entry");
                 click(screen, CommonComponents.GUI_BACK);
                 require(image.isClosed(), "Closing the preview leaked a texture");
@@ -194,6 +222,19 @@ final class CopperCollageProbe {
         try (var files = Files.list(game.resolve(PlateFiles.FOLDER))) {
             return files.filter(path -> path.getFileName().toString().startsWith("collage-")).toList();
         }
+    }
+
+    private Component frameLabel() {
+        return Component.translatable("camera.descrycraft.frame." + frame.key);
+    }
+
+    private void changeFrame(Screen screen) {
+        click(screen, frameLabel());
+        frame = frame.next();
+        frame.paint(expected::fill, expected.width(), expected.height(), CopperCollage.layout(3));
+        require(widget(screen, frameLabel()).active, "Missing frame name " + frame);
+        require(((CopperCollageScreen) screen).print.getPixels() == image, "Switch replaced the native image");
+        require(Arrays.equals(expected.pixels(), image.getPixels()), "Wrong preview pixels for " + frame);
     }
 
     private static void pick(Screen screen, int slot) {

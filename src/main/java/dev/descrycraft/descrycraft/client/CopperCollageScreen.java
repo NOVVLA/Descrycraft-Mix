@@ -7,13 +7,18 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.util.Util;
 
 /** Review the exact pixels before committing to a local PNG. */
 final class CopperCollageScreen extends CopperExportScreen {
     private final List<Path> files;
+    private final List<CopperCollage.Panel> panels;
     private final boolean pause;
+    private CopperFrame frame = CopperFrame.COPPER;
+    private Button changeFrame;
     private boolean started;
     private boolean closed;
 
@@ -21,6 +26,7 @@ final class CopperCollageScreen extends CopperExportScreen {
         super("collage.title", "copper_collage",
                 (game, w, h, pixels, now) -> PlateFiles.saveCollage(game, new CopperCollage(w, h, pixels), now));
         this.files = List.copyOf(files);
+        panels = CopperCollage.layout(files.size());
         this.pause = pause;
         placeholder = label("plate.album.loading");
         caption = label("collage.review");
@@ -33,8 +39,10 @@ final class CopperCollageScreen extends CopperExportScreen {
 
     @Override
     protected void init() {
-        addSaveButton(2);
-        action(1, 2, CommonComponents.GUI_BACK, b -> onClose());
+        addSaveButton(3);
+        changeFrame = action(1, label("frame." + frame.key), b -> nextFrame());
+        changeFrame.setTooltip(Tooltip.create(label("frame.tip")));
+        action(2, CommonComponents.GUI_BACK, b -> onClose());
         updateButtons();
         if (started) return;
         started = true;
@@ -58,6 +66,23 @@ final class CopperCollageScreen extends CopperExportScreen {
             updateButtons();
             if (minecraft.gui.screen() == this) triggerImmediateNarration(true);
         }, minecraft);
+    }
+
+    @Override
+    protected void updateButtons() {
+        super.updateButtons();
+        changeFrame.active = print != null && !saving;
+        changeFrame.setMessage(label("frame." + frame.key));
+    }
+
+    private void nextFrame() {
+        if (print == null || saving) return;
+        var image = print.getPixels();
+        frame = frame.next();
+        frame.paint(image::fillRect, image.getWidth(), image.getHeight(), panels);
+        print.upload();
+        caption = label("collage.review");
+        previewChanged();
     }
 
     @Override

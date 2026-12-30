@@ -33,6 +33,13 @@ abstract class CopperExportScreen extends CopperPrintScreen {
         save = action(0, columns, label("plate.save"), b -> savePrint());
     }
 
+    protected final void previewChanged() {
+        saved = false;
+        captionColor = PAPER;
+        updateButtons();
+        triggerImmediateNarration(true);
+    }
+
     protected void updateButtons() {
         save.active = print != null && !saving && !saved;
         save.setMessage(label(saving ? "plate.saving" : saved ? "plate.saved" : "plate.save"));

@@ -1,6 +1,5 @@
 package dev.descrycraft.descrycraft.client;
 
-import java.util.Arrays;
 import java.util.List;
 
 /** Pixel-art borders drawn inside the blank margins of a local travel print. */
@@ -34,9 +33,31 @@ enum CopperFrame {
         return ORDER[(ordinal() + 1) % ORDER.length];
     }
 
-    void paint(CopperCollage sheet, List<CopperCollage.Panel> panels) {
-        Arrays.fill(sheet.pixels(), paper);
-        int w = sheet.width(), h = sheet.height();
+    @FunctionalInterface
+    interface Surface {
+        void fill(int x, int y, int width, int height, int argb);
+
+        default void outline(int x, int y, int width, int height, int argb) {
+            fill(x, y, width, 1, argb);
+            fill(x, y + height - 1, width, 1, argb);
+            fill(x, y + 1, 1, height - 2, argb);
+            fill(x + width - 1, y + 1, 1, height - 2, argb);
+        }
+    }
+
+    void paint(Surface sheet, int w, int h, List<CopperCollage.Panel> panels) {
+        // The layout orders each scanline left to right. Redraw only the gaps so an
+        // existing preview can change frames without copying or resampling any print.
+        for (int y = 0; y < h; y++) {
+            int start = 0;
+            for (int i = 0; i < panels.size(); i++) {
+                var p = panels.get(i);
+                if (y < p.y() || y >= p.y() + p.height()) continue;
+                sheet.fill(start, y, p.x() - start, 1, paper);
+                start = p.x() + p.width();
+            }
+            sheet.fill(start, y, w - start, 1, paper);
+        }
         sheet.outline(7, 7, w - 14, h - 14, outer);
         sheet.outline(10, 10, w - 20, h - 20, inner);
         if (motif.length > 0) {
@@ -59,19 +80,13 @@ enum CopperFrame {
         }
     }
 
-    private void stamp(CopperCollage sheet, int x, int y) {
-        int[] pixels = sheet.pixels();
-        int w = sheet.width();
-        for (int row = -9; row < 9; row++) {
-            int middle = (y + row) * w + x;
-            Arrays.fill(pixels, middle - 9, middle + 9, paper);
-        }
+    private void stamp(Surface sheet, int x, int y) {
+        sheet.fill(x - 9, y - 9, 18, 18, paper);
         for (int row = 0; row < motif.length; row++) {
             for (int col = 0; col < motif[row].length(); col++) {
                 char mark = motif[row].charAt(col);
                 if (mark == '.') continue;
-                int at = (y - 7 + 2 * row) * w + x - 7 + 2 * col;
-                pixels[at] = pixels[at + 1] = pixels[at + w] = pixels[at + w + 1] = mark == '#' ? outer : edge;
+                sheet.fill(x - 7 + 2 * col, y - 7 + 2 * row, 2, 2, mark == '#' ? outer : edge);
             }
         }
     }

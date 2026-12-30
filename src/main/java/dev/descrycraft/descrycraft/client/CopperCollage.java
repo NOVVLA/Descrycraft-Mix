@@ -3,6 +3,7 @@ package dev.descrycraft.descrycraft.client;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -73,24 +74,9 @@ record CopperCollage(int width, int height, int[] pixels) {
         var size = size(panels);
         int width = size.width(), height = size.height();
         var result = new CopperCollage(width, height, new int[width * height]);
-        CopperFrame.COPPER.paint(result, panels);
+        CopperFrame.COPPER.paint(result::fill, width, height, panels);
         for (int i = 0; i < prints.size(); i++) {
             result.mount(panels.get(i), PlateFiles.load(prints.get(i)));
-        }
-        return result;
-    }
-
-    /** Keep the exact same developed prints even if an original changes after opening the preview. */
-    CopperCollage withFrame(CopperFrame frame, int count) {
-        var panels = layout(count);
-        if (!size(panels).equals(new Size(width, height))) throw new IllegalArgumentException("Wrong collage layout");
-        var result = new CopperCollage(width, height, new int[pixels.length]);
-        frame.paint(result, panels);
-        for (var panel : panels) {
-            for (int y = 0; y < panel.height(); y++) {
-                int row = (panel.y + y) * width + panel.x;
-                System.arraycopy(pixels, row, result.pixels, row, panel.width);
-            }
         }
         return result;
     }
@@ -120,12 +106,10 @@ record CopperCollage(int width, int height, int[] pixels) {
         return flat;
     }
 
-    void outline(int x, int y, int w, int h, int color) {
-        for (int dx = x; dx < x + w; dx++) {
-            pixels[y * width + dx] = pixels[(y + h - 1) * width + dx] = color;
-        }
+    void fill(int x, int y, int w, int h, int color) {
         for (int dy = y; dy < y + h; dy++) {
-            pixels[dy * width + x] = pixels[dy * width + x + w - 1] = color;
+            int start = dy * width + x;
+            Arrays.fill(pixels, start, start + w, color);
         }
     }
 }
