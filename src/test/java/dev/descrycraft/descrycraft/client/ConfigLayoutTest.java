@@ -15,6 +15,7 @@ class ConfigLayoutTest {
                 ConfigLayout layout = ConfigLayout.fit(w, h);
                 Rectangle screen = new Rectangle(w, h);
                 List<Rectangle> areas = new ArrayList<>();
+                areas.add(new Rectangle(layout.left(), layout.top(), layout.width(), ConfigLayout.ROW));
                 areas.add(new Rectangle(layout.pageX(), layout.pageY(), layout.pageWidth(), layout.pageHeight()));
                 assertTrue(layout.pageWidth() >= 304);
                 assertTrue(layout.pageHeight() >= 3 * ConfigLayout.ROW);

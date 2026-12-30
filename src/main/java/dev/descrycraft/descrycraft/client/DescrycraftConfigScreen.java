@@ -82,6 +82,7 @@ public final class DescrycraftConfigScreen extends Screen {
         hexBox = null;
         pageValues.clear();
         layout = ConfigLayout.fit(width, height);
+        buildHeader();
         buildTabs();
 
         // Vanilla owns clipping, drag capture, scrollbar and keyboard focus traversal. Leave
@@ -115,6 +116,17 @@ public final class DescrycraftConfigScreen extends Screen {
         // Mouse presses assign focus after the button runs. A tab or reset can have rebuilt
         // the screen already, so don't leave a detached button handling the next key press.
         if (focused == null || children().contains(focused)) super.setFocused(focused);
+    }
+
+    private void buildHeader() {
+        int albumX = layout.left() + layout.width() - layout.actionWidth();
+        addRenderableWidget(new StringWidget(layout.left() + GAP, layout.top(),
+                albumX - layout.left() - GAP * 2, ROW, title, font));
+        addRenderableWidget(Button.builder(Component.translatable("camera.descrycraft.plate.album"),
+                        b -> CopperAlbumScreen.openAlbum(minecraft))
+                .bounds(albumX, layout.top(), layout.actionWidth(), ROW)
+                .tooltip(Tooltip.create(Component.translatable("camera.descrycraft.plate.album.tip", PlateFiles.FOLDER)))
+                .build());
     }
 
     private void buildTabs() {
@@ -402,7 +414,6 @@ public final class DescrycraftConfigScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        graphics.centeredText(font, title, width / 2, layout.top() + 5, 0xFFFFFFFF);
         int x = layout.tabX(tab), y = layout.tabY(tab) + ROW - 2;
         graphics.fill(x + 1, y, x + layout.tabWidth() - 1, y + 1, 0xFF68DFEF);
         if (!layout.compact()) {

@@ -105,6 +105,7 @@ public final class ClientMenuProbe {
             case 7 -> {
                 require(screen.width == 640 && screen.height == 480, "Expected wide GUI");
                 require(editBox(screen).getValue().equals("#F91"), "Resize lost the draft");
+                checkEarlyAlbumClose(mc, screen);
                 capture(mc, "settings-hud-wide.png");
             }
             case 8 -> {
@@ -173,7 +174,17 @@ public final class ClientMenuProbe {
         mc.stop();
     }
 
-    private static Screen openHud(Minecraft mc, Screen options) {
+    private static void checkEarlyAlbumClose(Minecraft mc, Screen config) {
+        click(config, Component.translatable("camera.descrycraft.plate.album"));
+        var album = mc.gui.screen();
+        require(album instanceof CopperAlbumScreen && album.isPauseScreen(), "Expected an album over settings");
+        // Close before even the directory listing can return to the main thread.
+        album.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 27, 0));
+        require(mc.gui.screen() == config && editBox(config).getValue().equals("#F91"),
+                "Closing a loading album discarded the unsaved draft");
+    }
+
+    static Screen openHud(Minecraft mc, Screen options) {
         click(options, checkEntry(options));
         Screen config = mc.gui.screen();
         click(config, Component.translatable("descrycraft.config.tab.hud"));
@@ -222,7 +233,7 @@ public final class ClientMenuProbe {
                 .map(AbstractContainerWidget.class::cast).findFirst().orElseThrow();
     }
 
-    private static EditBox editBox(Screen screen) {
+    static EditBox editBox(Screen screen) {
         return page(screen).children().stream().filter(EditBox.class::isInstance)
                 .map(EditBox.class::cast).findFirst().orElseThrow();
     }

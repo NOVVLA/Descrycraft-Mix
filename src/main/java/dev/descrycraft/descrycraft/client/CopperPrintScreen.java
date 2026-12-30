@@ -12,7 +12,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 /** Common frame for the held copper plate and a single page of the local album. */
 abstract class CopperPrintScreen extends Screen {
-    private static final Identifier IMAGE = DescrycraftClient.id("copper_print");
+    private final Identifier image;
     private static final int COPPER = 0xFFEFA76F;
     protected static final int PAPER = 0xFFF6DEC2;
     protected static final int ERROR = 0xFFFF9285;
@@ -24,8 +24,9 @@ abstract class CopperPrintScreen extends Screen {
     protected int captionColor = PAPER;
     protected DynamicTexture print;
 
-    CopperPrintScreen(String titleKey) {
+    CopperPrintScreen(String titleKey, String textureKey) {
         super(label(titleKey));
+        image = DescrycraftClient.id(textureKey);
         fromWorld = minecraft.level != null;
     }
 
@@ -41,7 +42,7 @@ abstract class CopperPrintScreen extends Screen {
     }
 
     protected final void showPrint(DynamicTexture texture) {
-        minecraft.getTextureManager().register(IMAGE, texture);
+        minecraft.getTextureManager().register(image, texture);
         print = texture;
     }
 
@@ -65,7 +66,7 @@ abstract class CopperPrintScreen extends Screen {
 
     protected final void releasePrint() {
         if (print != null) {
-            minecraft.getTextureManager().release(IMAGE);
+            minecraft.getTextureManager().release(image);
             print = null;
         }
     }
@@ -101,7 +102,7 @@ abstract class CopperPrintScreen extends Screen {
         g.outline(x - 4, y - 4, w + 8, h + 8, 0xFF422819);
         g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF241A14);
         if (print != null) {
-            g.blit(IMAGE, x, y, x + w, y + h, 0, 1, 0, 1);
+            g.blit(image, x, y, x + w, y + h, 0, 1, 0, 1);
         } else {
             g.centeredText(font, fit(placeholder, w - 8), width / 2, y + h / 2 - 5, PAPER);
         }

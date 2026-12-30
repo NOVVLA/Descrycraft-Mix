@@ -123,6 +123,33 @@ final class CopperPlateProbe {
             case 13 -> {
                 require(screen instanceof TitleScreen, "Album did not return to title");
                 System.out.println("CLIENT-CHECK local album pixels, Page Down, wheel and return passed");
+                click(screen, Component.translatable("menu.options"));
+                Screen config = openHud(minecraft, minecraft.gui.screen());
+                editBox(config).setValue("#bad2");
+                click(config, ALBUM);
+            }
+            case 14 -> {
+                require(screen instanceof CopperAlbumScreen && screen.isPauseScreen(), "No menu album");
+                if (!screen.getNarrationMessage().getString().endsWith(".png")) return false;
+                original = texture();
+                require(Arrays.equals(pixels, original.getPixels()), "Settings did not show local prints");
+                capture(minecraft, "album-from-settings.png");
+            }
+            case 15 -> minecraft.options.guiScale().set(1);
+            case 16 -> {
+                require(screen.width == 640 && texture() == original && !original.isClosed(), "Resize lost the album");
+                screen.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 27, 0));
+                require(original.isClosed(), "Settings album kept the print alive");
+                var config = minecraft.gui.screen();
+                require(config instanceof DescrycraftConfigScreen && config.width == 640
+                        && editBox(config).getValue().equals("#bad2"), "Album lost the resized settings draft");
+                click(config, CommonComponents.GUI_CANCEL);
+                click(minecraft.gui.screen(), CommonComponents.GUI_DONE);
+                minecraft.options.guiScale().set(2);
+            }
+            case 17 -> {
+                require(screen instanceof TitleScreen && screen.width == 320, "Expected title before world check");
+                System.out.println("CLIENT-CHECK album from settings, resize, Escape and draft retention passed");
                 return true;
             }
             default -> throw new AssertionError("Unexpected plate check step");
@@ -160,7 +187,8 @@ final class CopperPlateProbe {
     }
 
     private NativeImage texture() {
-        var texture = minecraft.getTextureManager().getTexture(DescrycraftClient.id("copper_print"));
+        String name = minecraft.gui.screen() instanceof CopperAlbumScreen ? "copper_album" : "copper_print";
+        var texture = minecraft.getTextureManager().getTexture(DescrycraftClient.id(name));
         return ((DynamicTexture) texture).getPixels();
     }
 

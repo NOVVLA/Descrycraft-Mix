@@ -24,7 +24,7 @@ final class CopperPlateScreen extends CopperPrintScreen {
     private boolean saved;
 
     CopperPlateScreen(Plate plate) {
-        super("copper");
+        super("copper", "copper_print");
         this.plate = plate;
         detail = label("remaining", (plate.remaining() + 1199) / 1200);
         caption = label("plate");
@@ -40,7 +40,7 @@ final class CopperPlateScreen extends CopperPrintScreen {
         }
         save = action(0, label("plate.save"), b -> savePrint());
         save.setTooltip(Tooltip.create(print == null ? placeholder : label("plate.save.tip", PlateFiles.FOLDER)));
-        album = action(1, label("plate.album"), b -> minecraft.gui.setScreen(new CopperAlbumScreen(this)));
+        album = action(1, label("plate.album"), b -> CopperAlbumScreen.openAlbum(minecraft));
         album.setTooltip(Tooltip.create(label("plate.album.tip", PlateFiles.FOLDER)));
         action(2, CommonComponents.GUI_DONE, b -> onClose());
         updateButton();

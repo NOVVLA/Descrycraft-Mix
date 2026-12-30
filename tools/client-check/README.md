@@ -6,7 +6,9 @@ uses the vanilla Options shortcut and the NeoForge config factory, switches GUI 
 keyboard navigation, and checks rollback and persistence. It then opens the copper plate viewer
 with a synthetic landscape, checks its texture lifetime, compares two exported PNGs with
 the displayed pixels, and reopens them through the local album using the keyboard and
-mouse wheel. By default it stops before entering any world.
+mouse wheel. It also opens the album from settings, closes a pending read, resizes the
+album and checks that Escape returns to the original draft. By default it stops before
+entering any world.
 
 ```sh
 ./gradlew -PdescrycraftClientCheck runClient

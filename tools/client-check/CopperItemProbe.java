@@ -30,6 +30,7 @@ final class CopperItemProbe {
     private final Minecraft mc;
     private final Plate fixture = CopperPlateProbe.plate(CopperPlateProbe.landscape());
     private CompletableFuture<Void> delivered;
+    private CopperPlateScreen viewer;
     private int step;
 
     CopperItemProbe(Minecraft minecraft) {
@@ -82,6 +83,7 @@ final class CopperItemProbe {
             }
             case 2 -> {
                 require(mc.gui.screen() instanceof CopperPlateScreen, "Using the held item did not open the viewer");
+                viewer = (CopperPlateScreen) mc.gui.screen();
                 require(widget(mc.gui.screen(), Component.translatable("camera.descrycraft.plate.save")).active,
                         "Expired plate could not be saved");
                 capture(mc, "plate-in-world.png");
@@ -94,16 +96,19 @@ final class CopperItemProbe {
                 click(mc.gui.screen(), Component.translatable("camera.descrycraft.plate.album"));
             }
             case 5 -> {
-                require(mc.gui.screen() instanceof CopperAlbumScreen, "The in-world album did not open");
+                require(mc.gui.screen() instanceof CopperAlbumScreen && !mc.gui.screen().isPauseScreen(),
+                        "The in-world album did not open without pausing");
+                require(viewer.print != null && !viewer.print.getPixels().isClosed(), "Album discarded the held print");
                 if (!mc.gui.screen().getNarrationMessage().getString().endsWith(".png")) return false;
                 capture(mc, "album-in-world.png");
             }
             case 6 -> {
                 click(mc.gui.screen(), CommonComponents.GUI_BACK);
-                require(mc.gui.screen() instanceof CopperPlateScreen, "Album lost the held plate");
+                require(mc.gui.screen() == viewer && viewer.print != null, "Album lost the held plate");
                 require(!widget(mc.gui.screen(), Component.translatable("camera.descrycraft.plate.saved")).active,
                         "Returning to a saved plate allowed an accidental second save");
                 click(mc.gui.screen(), CommonComponents.GUI_DONE);
+                require(viewer.print == null, "Leaving the viewer retained the held print");
                 require(mc.gui.screen() == null && fixture.equals(mc.player.getMainHandItem().get(ModDataComponents.PLATE.get())),
                         "Inspecting changed the item");
                 step++;

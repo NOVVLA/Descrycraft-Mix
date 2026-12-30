@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
@@ -18,7 +19,7 @@ import net.minecraft.util.Util;
 
 /** Read-only local album. Only the selected page is decoded or uploaded. */
 final class CopperAlbumScreen extends CopperPrintScreen {
-    private final CopperPlateScreen parent;
+    private final boolean pause;
     private List<Path> pages = List.of();
     private int index;
     private boolean started;
@@ -26,9 +27,21 @@ final class CopperAlbumScreen extends CopperPrintScreen {
     private Button previous;
     private Button next;
 
-    CopperAlbumScreen(CopperPlateScreen parent) {
-        super("plate.album");
-        this.parent = parent;
+    private CopperAlbumScreen(boolean pause) {
+        super("plate.album", "copper_album");
+        this.pause = pause;
+    }
+
+    static void openAlbum(Minecraft minecraft) {
+        // NeoForge pops this layer on Back/Escape. Leave the settings draft or developed
+        // plate intact underneath it, including through resizes. Each owns its own texture.
+        var parent = minecraft.gui.screen();
+        if (parent != null) minecraft.gui.pushScreenLayer(new CopperAlbumScreen(parent.isPauseScreen()));
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return pause;
     }
 
     @Override
@@ -127,10 +140,5 @@ final class CopperAlbumScreen extends CopperPrintScreen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double dx, double dy) {
         return dy != 0 && turn(dy > 0 ? -1 : 1);
-    }
-
-    @Override
-    public void onClose() {
-        minecraft.gui.setScreen(parent);
     }
 }
