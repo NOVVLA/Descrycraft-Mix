@@ -412,6 +412,13 @@ public final class DescrycraftConfigScreen extends Screen {
     }
 
     @Override
+    public void extractBlurredBackground(GuiGraphicsExtractor graphics) {
+        // NeoForge also draws covered screens. In 26.3 only one layer may request a
+        // blur per frame, so leave it to the foreground screen while a layer is open.
+        if (minecraft.gui.screen() == this) super.extractBlurredBackground(graphics);
+    }
+
+    @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         int x = layout.tabX(tab), y = layout.tabY(tab) + ROW - 2;

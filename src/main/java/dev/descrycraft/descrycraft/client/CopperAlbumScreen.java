@@ -24,6 +24,7 @@ final class CopperAlbumScreen extends CopperPrintScreen {
     private List<Path> pages = List.of();
     private int index;
     private boolean started;
+    private boolean closed;
     private boolean loading;
     private boolean overview;
     private int readable;
@@ -188,7 +189,9 @@ final class CopperAlbumScreen extends CopperPrintScreen {
                 throw new UncheckedIOException(error);
             }
         }, Util.ioPool()).whenCompleteAsync((result, error) -> {
-            if (minecraft.gui.screen() != this) return;
+            // A temporary NeoForge layer can cover us while this read is in flight.
+            // Only removal ends the lifetime of this album and its texture.
+            if (closed) return;
             loading = false;
             if (error == null) {
                 ready.accept(result);
@@ -198,8 +201,14 @@ final class CopperAlbumScreen extends CopperPrintScreen {
                 captionColor = ERROR;
             }
             updateButtons();
-            if (!loading) triggerImmediateNarration(true);
+            if (!loading && minecraft.gui.screen() == this) triggerImmediateNarration(true);
         }, minecraft);
+    }
+
+    @Override
+    public void removed() {
+        closed = true;
+        super.removed();
     }
 
     private boolean turn(int delta) {

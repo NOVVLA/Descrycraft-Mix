@@ -7,9 +7,10 @@ keyboard navigation, and checks rollback and persistence. It then opens the copp
 with a synthetic landscape, checks its texture lifetime, compares two exported PNGs with
 the displayed pixels, and reopens them through the local album using the keyboard and
 mouse wheel. It adds five synthetic landscapes so even a new album has two sheets. It
-opens the album from settings, closes a pending read, checks the thumbnail grid and its
-Home and End keys, then compares a selected print with the matching original. Finally it
-resizes the album and checks that Escape returns to the original draft. By default it
+opens the album from settings, closes a pending read, and covers a loading grid with a
+temporary NeoForge screen layer. It checks Home and End and then compares a selected
+print with the matching original. Finally it resizes the album and checks that Escape
+returns to the original draft. By default it
 stops before entering any world.
 
 ```sh

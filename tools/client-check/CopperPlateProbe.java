@@ -41,6 +41,7 @@ final class CopperPlateProbe {
     private NativeImage original;
     private int[] pixels;
     private int[] firstPixels;
+    private CopperAlbumScreen covered;
 
     CopperPlateProbe(Minecraft mc) throws IOException {
         minecraft = mc;
@@ -155,40 +156,48 @@ final class CopperPlateProbe {
             case 15 -> {
                 click(screen, GRID);
                 require(original.isClosed(), "Grid kept the old single image");
+                covered = (CopperAlbumScreen) screen;
+                minecraft.gui.pushScreenLayer(new Screen(Component.literal("Test overlay")) {});
             }
             case 16 -> {
-                if (!sheetReady(screen)) return false;
+                require(screen != covered, "No test overlay");
+                if (!sheetReady(covered)) return false;
+                minecraft.gui.popScreenLayer();
+                require(minecraft.gui.screen() == covered, "Closing the overlay did not restore the album");
+                System.out.println("CLIENT-CHECK thumbnails completed underneath a temporary screen");
+            }
+            case 17 -> {
                 require(thumbnails(screen).size() == 6 && !widget(screen, PREVIOUS).active && widget(screen, NEXT).active,
                         "Missing thumbnails or incorrect page bounds");
                 original = texture();
                 require(original.getWidth() == 576 && original.getHeight() == 240, "Unexpected contact sheet size");
                 capture(minecraft, "album-thumbnails.png");
             }
-            case 17 -> {
+            case 18 -> {
                 require(screen.keyPressed(new KeyEvent(InputConstants.KEY_END, 0, 0)), "End did not jump to last sheet");
                 require(original.isClosed(), "Previous sheet was retained");
             }
-            case 18 -> {
+            case 19 -> {
                 if (!sheetReady(screen)) return false;
                 require(!thumbnails(screen).isEmpty() && widget(screen, PREVIOUS).active && !widget(screen, NEXT).active,
                         "Invalid last sheet");
                 require(screen.keyPressed(new KeyEvent(InputConstants.KEY_HOME, 0, 0)), "Home did not return to newest");
             }
-            case 19 -> {
+            case 20 -> {
                 if (!sheetReady(screen)) return false;
                 require(!widget(screen, PREVIOUS).active, "Home did not show the first sheet");
                 original = texture();
                 click(screen, thumbnails(screen).get(1).getMessage());
                 require(original.isClosed(), "Selecting a print retained the sheet");
             }
-            case 20 -> {
+            case 21 -> {
                 if (!screen.getNarrationMessage().getString().endsWith(".png")) return false;
                 original = texture();
                 require(Arrays.equals(firstPixels, original.getPixels()), "Wrong print from the second thumbnail");
                 System.out.println("CLIENT-CHECK six thumbnails, End, Home and pixel-exact selection passed");
                 minecraft.options.guiScale().set(1);
             }
-            case 21 -> {
+            case 22 -> {
                 require(screen.width == 640 && texture() == original && !original.isClosed(), "Resize lost the album");
                 screen.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 27, 0));
                 require(original.isClosed(), "Settings album kept the print alive");
@@ -199,7 +208,7 @@ final class CopperPlateProbe {
                 click(minecraft.gui.screen(), CommonComponents.GUI_DONE);
                 minecraft.options.guiScale().set(2);
             }
-            case 22 -> {
+            case 23 -> {
                 require(screen instanceof TitleScreen && screen.width == 320, "Expected title before world check");
                 System.out.println("CLIENT-CHECK album from settings, resize, Escape and draft retention passed");
                 return true;
