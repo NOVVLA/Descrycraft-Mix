@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
@@ -24,7 +25,11 @@ final class CopperAlbumScreen extends CopperPrintScreen {
     private int index;
     private boolean started;
     private boolean loading;
+    private boolean overview;
+    private int readable;
+    private final Thumbnail[] thumbnails = new Thumbnail[CopperSheet.COUNT];
     private Button previous;
+    private Button mode;
     private Button next;
 
     private CopperAlbumScreen(boolean pause) {
@@ -46,9 +51,14 @@ final class CopperAlbumScreen extends CopperPrintScreen {
 
     @Override
     protected void init() {
-        previous = action(0, label("plate.album.previous"), b -> turn(-1));
-        action(1, CommonComponents.GUI_BACK, b -> onClose());
-        next = action(2, label("plate.album.next"), b -> turn(1));
+        var layout = CopperSheet.Layout.fit(width, height);
+        for (int i = 0; i < thumbnails.length; i++) {
+            thumbnails[i] = addRenderableWidget(new Thumbnail(i, layout));
+        }
+        previous = action(0, 4, label("plate.album.previous"), b -> turn(-1));
+        mode = action(1, 4, label("plate.album.grid"), b -> show(index, !overview));
+        next = action(2, 4, label("plate.album.next"), b -> turn(1));
+        action(3, 4, CommonComponents.GUI_BACK, b -> onClose());
         var tip = Tooltip.create(label("plate.album.navigation"));
         previous.setTooltip(tip);
         next.setTooltip(tip);
@@ -62,35 +72,104 @@ final class CopperAlbumScreen extends CopperPrintScreen {
                     placeholder = label("plate.album.empty");
                     caption = label("plate.album.hint");
                 } else {
-                    open(0);
+                    show(0, false);
                 }
             });
         }
     }
 
     private void updateButtons() {
-        previous.active = !loading && index > 0;
-        next.active = !loading && index + 1 < pages.size();
+        int start = overview ? CopperSheet.start(index) : index;
+        previous.active = !loading && start > 0;
+        next.active = !loading && start + (overview ? CopperSheet.COUNT : 1) < pages.size();
+        mode.active = !loading && !pages.isEmpty();
+        mode.setMessage(label(overview ? "plate.album.single" : "plate.album.grid"));
+        for (int i = 0; i < thumbnails.length; i++) {
+            var tile = thumbnails[i];
+            tile.visible = overview && print != null && start + i < pages.size();
+            if (tile.visible) tile.bind(start + i, (readable & (1 << i)) != 0);
+        }
     }
 
-    private void open(int page) {
+    private boolean show(int page, boolean grid) {
+        if (loading || page < 0 || page >= pages.size()) return false;
+        if (getFocused() instanceof Thumbnail) clearFocus();
         releasePrint();
         index = page;
-        Path file = pages.get(page);
-        detail = label("plate.album.page", page + 1, pages.size());
-        caption = Component.literal(file.getFileName().toString());
+        overview = grid;
         captionColor = PAPER;
-        read(() -> PlateFiles.load(file), pixels -> {
-            // Create native resources only after returning to the render thread and confirming
-            // that the screen is still open. No native image is owned by a pending read.
-            var texture = new DynamicTexture(() -> "Descrycraft copper album", PlateFiles.WIDTH, PlateFiles.HEIGHT, false);
-            var image = texture.getPixels();
-            for (int i = 0; i < pixels.length; i++) {
-                image.setPixel(i % PlateFiles.WIDTH, i / PlateFiles.WIDTH, pixels[i]);
+        if (grid) {
+            int start = CopperSheet.start(page);
+            int end = Math.min(start + CopperSheet.COUNT, pages.size());
+            detail = label("plate.album.range", start + 1, end, pages.size());
+            caption = label("plate.album.select");
+            var slice = pages.subList(start, end);
+            read(() -> CopperSheet.load(slice), sheet -> {
+                readable = sheet.readable();
+                upload(sheet.pixels(), CopperSheet.WIDTH, CopperSheet.HEIGHT);
+            });
+        } else {
+            Path file = pages.get(page);
+            detail = label("plate.album.page", page + 1, pages.size());
+            caption = Component.literal(file.getFileName().toString());
+            read(() -> PlateFiles.load(file), pixels -> upload(pixels, PlateFiles.WIDTH, PlateFiles.HEIGHT));
+        }
+        return true;
+    }
+
+    // Only the active screen creates native resources, and only on the render thread.
+    private void upload(int[] pixels, int w, int h) {
+        var texture = new DynamicTexture(() -> "Descrycraft copper album", w, h, false);
+        var raster = texture.getPixels();
+        for (int i = 0; i < pixels.length; i++) raster.setPixel(i % w, i / w, pixels[i]);
+        texture.upload();
+        showPrint(texture);
+    }
+
+    @Override
+    protected void extractPrint(GuiGraphicsExtractor g) {
+        if (!overview || print == null) super.extractPrint(g);
+    }
+
+    private final class Thumbnail extends Button {
+        private final int slot;
+        private boolean available;
+        private Component summary;
+
+        Thumbnail(int slot, CopperSheet.Layout layout) {
+            super(layout.x(slot), layout.y(slot), layout.width(), layout.height(), Component.empty(),
+                    b -> show(CopperSheet.start(index) + slot, false), DEFAULT_NARRATION);
+            this.slot = slot;
+        }
+
+        void bind(int page, boolean available) {
+            this.available = available;
+            String file = pages.get(page).getFileName().toString();
+            var description = Component.literal(file);
+            if (!available) description.append(" ").append(label("plate.album.unreadable"));
+            setMessage(description);
+            setTooltip(Tooltip.create(description));
+            // PlateFiles only lists names in copper-YYYYMMDD-HHMMSS[-N].png format.
+            summary = available ? Component.literal(file.substring(11, 13) + "-" + file.substring(13, 15)
+                    + " " + file.substring(16, 18) + ":" + file.substring(18, 20)) : label("plate.album.missing");
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float tick) {
+            int x = getX(), y = getY();
+            boolean selected = slot == index % CopperSheet.COUNT;
+            g.fill(x, y, x + width, y + height, 0xFF181313);
+            g.outline(x, y, width, height, isHoveredOrFocused() ? 0xFFFFFFFF : selected ? 0xFFEFA76F : 0xFF795440);
+            if (available) {
+                int col = slot % CopperSheet.COLUMNS;
+                int row = slot / CopperSheet.COLUMNS;
+                g.blit(image, x + 4, y + 4, x + width - 4, y + height - 16,
+                        (float) col / CopperSheet.COLUMNS, (col + 1F) / CopperSheet.COLUMNS,
+                        (float) row / CopperSheet.ROWS, (row + 1F) / CopperSheet.ROWS);
             }
-            texture.upload();
-            showPrint(texture);
-        });
+            g.centeredText(font, fit(summary, width - 6), x + width / 2,
+                    available ? y + height - 12 : y + height / 2 - 4, available ? PAPER : ERROR);
+        }
     }
 
     @FunctionalInterface
@@ -124,16 +203,16 @@ final class CopperAlbumScreen extends CopperPrintScreen {
     }
 
     private boolean turn(int delta) {
-        int dest = index + delta;
-        if (loading || dest < 0 || dest >= pages.size()) return false;
-        open(dest);
-        return true;
+        int dest = overview ? CopperSheet.start(index) + delta * CopperSheet.COUNT : index + delta;
+        return show(dest, overview);
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (event.key() == InputConstants.KEY_PAGEUP) return turn(-1);
         if (event.key() == InputConstants.KEY_PAGEDOWN) return turn(1);
+        if (event.key() == InputConstants.KEY_HOME) return index != 0 && show(0, overview);
+        if (event.key() == InputConstants.KEY_END) return index != pages.size() - 1 && show(pages.size() - 1, overview);
         return super.keyPressed(event);
     }
 

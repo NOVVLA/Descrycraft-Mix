@@ -12,7 +12,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 /** Common frame for the held copper plate and a single page of the local album. */
 abstract class CopperPrintScreen extends Screen {
-    private final Identifier image;
+    protected final Identifier image;
     private static final int COPPER = 0xFFEFA76F;
     protected static final int PAPER = 0xFFF6DEC2;
     protected static final int ERROR = 0xFFFF9285;
@@ -35,8 +35,13 @@ abstract class CopperPrintScreen extends Screen {
     }
 
     protected final Button action(int column, Component message, Button.OnPress handler) {
-        int w = Math.min(120, (width - 24) / 3);
-        int left = (width - 3 * w - 8) / 2;
+        return action(column, 3, message, handler);
+    }
+
+    protected final Button action(int column, int columns, Component message, Button.OnPress handler) {
+        int gaps = (columns - 1) * 4;
+        int w = Math.min(120, (width - 16 - gaps) / columns);
+        int left = (width - columns * w - gaps) / 2;
         return addRenderableWidget(Button.builder(message, handler)
                 .bounds(left + column * (w + 4), height - 28, w, 20).build());
     }
@@ -82,7 +87,7 @@ abstract class CopperPrintScreen extends Screen {
         g.fillGradient(0, 0, width, height, 0xFF30231E, 0xFF161617);
     }
 
-    private FormattedCharSequence fit(Component message, int limit) {
+    protected final FormattedCharSequence fit(Component message, int limit) {
         return font.width(message) <= limit ? message.getVisualOrderText()
                 : ComponentRenderUtils.clipText(message, font, limit);
     }
@@ -93,7 +98,12 @@ abstract class CopperPrintScreen extends Screen {
         g.text(font, fit(title, right - 18), 10, 7, COPPER, false);
         g.text(font, detail, right, 7, PAPER, false);
         g.fill(8, 19, width - 8, 20, 0x706C4933);
+        extractPrint(g);
+        g.centeredText(font, fit(caption, width - 16), width / 2, height - 42, captionColor);
+        super.extractRenderState(g, mouseX, mouseY, tick);
+    }
 
+    protected void extractPrint(GuiGraphicsExtractor g) {
         // Fit whole 8:5 prints in GUI pixels, leaving a fixed header and button area.
         int scale = Math.clamp(Math.min((width - 32) / 8, (height - 80) / 5), 1, 96);
         int w = 8 * scale, h = 5 * scale, x = (width - w) / 2, y = 28 + (height - 80 - h) / 2;
@@ -106,8 +116,5 @@ abstract class CopperPrintScreen extends Screen {
         } else {
             g.centeredText(font, fit(placeholder, w - 8), width / 2, y + h / 2 - 5, PAPER);
         }
-        g.centeredText(font, fit(caption, width - 16), width / 2, height - 42,
-                captionColor);
-        super.extractRenderState(g, mouseX, mouseY, tick);
     }
 }

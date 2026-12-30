@@ -8,11 +8,13 @@ import dev.descrycraft.descrycraft.camera.Photograph.Plate;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.KeyEvent;
@@ -29,16 +31,28 @@ final class CopperPlateProbe {
     private static final Component SAVED = Component.translatable("camera.descrycraft.plate.saved");
     private static final Component ALBUM = Component.translatable("camera.descrycraft.plate.album");
     private static final Component PREVIOUS = Component.translatable("camera.descrycraft.plate.album.previous");
+    private static final Component NEXT = Component.translatable("camera.descrycraft.plate.album.next");
+    private static final Component GRID = Component.translatable("camera.descrycraft.plate.album.grid");
+    private static final Component SELECT = Component.translatable("camera.descrycraft.plate.album.select");
     private final Minecraft minecraft;
     private final Path folder;
     private final Set<Path> existing;
     private int step;
     private NativeImage original;
     private int[] pixels;
+    private int[] firstPixels;
 
     CopperPlateProbe(Minecraft mc) throws IOException {
         minecraft = mc;
         folder = mc.gameDirectory.toPath().resolve(PlateFiles.FOLDER);
+        // Six thumbnails plus at least one more page, even in a clean check directory.
+        var now = LocalDateTime.now();
+        for (int i = 2; i <= 6; i++) {
+            try (var texture = PhotoPrint.develop(plate(landscape(i)).exposure(), true)) {
+                PlateFiles.save(mc.gameDirectory.toPath(), PlateFiles.WIDTH, PlateFiles.HEIGHT,
+                        texture.getPixels().getPixels(), now.minusSeconds(i));
+            }
+        }
         existing = prints();
         CameraScreen.inspect(Plate.NEW);
     }
@@ -58,6 +72,7 @@ final class CopperPlateProbe {
                 original = texture();
                 require(original.getWidth() == 384 && original.getHeight() == 240, "Wrong print size");
                 pixels = original.getPixels();
+                firstPixels = pixels;
                 require(widget(screen, SAVE).active, "Cannot export a complete exposure");
                 capture(minecraft, "plate-small.png");
             }
@@ -80,8 +95,10 @@ final class CopperPlateProbe {
                 click(screen, CommonComponents.GUI_DONE);
                 require(original.isClosed(), "Texture was not released");
                 minecraft.options.guiScale().set(2);
-                CameraScreen.inspect(plate(landscape()));
+                CameraScreen.inspect(plate(landscape(1)));
                 original = texture();
+                pixels = original.getPixels();
+                require(!Arrays.equals(firstPixels, pixels), "Test prints should be distinct");
                 Screen next = minecraft.gui.screen();
                 click(next, SAVE);
                 click(next, CommonComponents.GUI_DONE);
@@ -108,7 +125,7 @@ final class CopperPlateProbe {
             case 11 -> {
                 if (!screen.getNarrationMessage().getString().endsWith(".png")) return false;
                 require(widget(screen, PREVIOUS).active, "Still on the first page after Page Down");
-                require(Arrays.equals(pixels, texture().getPixels()), "Previous print does not match");
+                require(Arrays.equals(firstPixels, texture().getPixels()), "Previous print does not match");
                 require(screen.mouseScrolled(10, 10, 0, 1), "Wheel navigation failed");
             }
             case 12 -> {
@@ -135,8 +152,43 @@ final class CopperPlateProbe {
                 require(Arrays.equals(pixels, original.getPixels()), "Settings did not show local prints");
                 capture(minecraft, "album-from-settings.png");
             }
-            case 15 -> minecraft.options.guiScale().set(1);
+            case 15 -> {
+                click(screen, GRID);
+                require(original.isClosed(), "Grid kept the old single image");
+            }
             case 16 -> {
+                if (!sheetReady(screen)) return false;
+                require(thumbnails(screen).size() == 6 && !widget(screen, PREVIOUS).active && widget(screen, NEXT).active,
+                        "Missing thumbnails or incorrect page bounds");
+                original = texture();
+                require(original.getWidth() == 576 && original.getHeight() == 240, "Unexpected contact sheet size");
+                capture(minecraft, "album-thumbnails.png");
+            }
+            case 17 -> {
+                require(screen.keyPressed(new KeyEvent(InputConstants.KEY_END, 0, 0)), "End did not jump to last sheet");
+                require(original.isClosed(), "Previous sheet was retained");
+            }
+            case 18 -> {
+                if (!sheetReady(screen)) return false;
+                require(!thumbnails(screen).isEmpty() && widget(screen, PREVIOUS).active && !widget(screen, NEXT).active,
+                        "Invalid last sheet");
+                require(screen.keyPressed(new KeyEvent(InputConstants.KEY_HOME, 0, 0)), "Home did not return to newest");
+            }
+            case 19 -> {
+                if (!sheetReady(screen)) return false;
+                require(!widget(screen, PREVIOUS).active, "Home did not show the first sheet");
+                original = texture();
+                click(screen, thumbnails(screen).get(1).getMessage());
+                require(original.isClosed(), "Selecting a print retained the sheet");
+            }
+            case 20 -> {
+                if (!screen.getNarrationMessage().getString().endsWith(".png")) return false;
+                original = texture();
+                require(Arrays.equals(firstPixels, original.getPixels()), "Wrong print from the second thumbnail");
+                System.out.println("CLIENT-CHECK six thumbnails, End, Home and pixel-exact selection passed");
+                minecraft.options.guiScale().set(1);
+            }
+            case 21 -> {
                 require(screen.width == 640 && texture() == original && !original.isClosed(), "Resize lost the album");
                 screen.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 27, 0));
                 require(original.isClosed(), "Settings album kept the print alive");
@@ -147,7 +199,7 @@ final class CopperPlateProbe {
                 click(minecraft.gui.screen(), CommonComponents.GUI_DONE);
                 minecraft.options.guiScale().set(2);
             }
-            case 17 -> {
+            case 22 -> {
                 require(screen instanceof TitleScreen && screen.width == 320, "Expected title before world check");
                 System.out.println("CLIENT-CHECK album from settings, resize, Escape and draft retention passed");
                 return true;
@@ -156,6 +208,16 @@ final class CopperPlateProbe {
         }
         step++;
         return false;
+    }
+
+    private static boolean sheetReady(Screen screen) {
+        return screen.getNarrationMessage().getString().endsWith(SELECT.getString());
+    }
+
+    private static List<AbstractWidget> thumbnails(Screen screen) {
+        return screen.children().stream().filter(AbstractWidget.class::isInstance)
+                .map(AbstractWidget.class::cast)
+                .filter(w -> w.visible && w.getMessage().getString().startsWith("copper-")).toList();
     }
 
     private Set<Path> prints() throws IOException {
@@ -197,17 +259,23 @@ final class CopperPlateProbe {
     }
 
     static ImmutableIntArray landscape() {
+        return landscape(0);
+    }
+
+    private static ImmutableIntArray landscape(int variant) {
         int[] image = new int[Photograph.SIZE];
         for (int y = 0; y < Photograph.HEIGHT; y++) {
             for (int x = 0; x < Photograph.WIDTH; x++) {
-                int light = 96 + 3 * y;
-                if ((x - 70) * (x - 70) + (y - 16) * (y - 16) < 49) light = 250;
-                if (y >= 12 + Math.abs(x - 29) * 2 / 3) light = x < 29 ? 68 : 125;
+                int light = 96 + 3 * y - variant * 13;
+                int sun = 70 - variant * 7;
+                int peak = 29 - variant * 3;
+                if ((x - sun) * (x - sun) + (y - 16) * (y - 16) < 49) light = 250;
+                if (y >= 12 + Math.abs(x - peak) * 2 / 3) light = x < peak ? 68 : 125;
                 if (y >= 24 + Math.abs(x - 56) / 2) light = x < 56 ? 45 : 85;
-                if (y >= 38) light = Math.abs(x - 70) < y / 6 ? 210 : 90 - (y - 38) * 2;
+                if (y >= 38) light = Math.abs(x - sun) < y / 6 ? 210 : 90 - (y - 38) * 2;
                 if (y >= 38 && (y * 13 + x / 5) % 7 == 0) light += 32;
                 if (y >= 50 + x / 5 || y >= 44 + (95 - x) / 3) light = 18;
-                image[y * Photograph.WIDTH + x] = light;
+                image[y * Photograph.WIDTH + ((variant & 1) == 1 ? Photograph.WIDTH - 1 - x : x)] = light;
             }
         }
         return ImmutableIntArray.copyOf(image);
