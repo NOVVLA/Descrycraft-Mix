@@ -23,7 +23,7 @@ import javax.imageio.stream.MemoryCacheImageOutputStream;
 final class PlateFiles {
     static final String FOLDER = "screenshots/descrycraft";
     static final int WIDTH = 384, HEIGHT = 240;
-    private static final DateTimeFormatter NAME = DateTimeFormatter.ofPattern("'copper-'uuuuMMdd-HHmmss", Locale.ROOT);
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("uuuuMMdd-HHmmss", Locale.ROOT);
     private static final Pattern FILE = Pattern.compile("copper-[0-9]{8}-[0-9]{6}(?:-[1-9][0-9]{0,9})?\\.png");
     private static final int STAMP_LENGTH = "copper-00000000-000000".length();
     private static final int MAX_BYTES = 1024 * 1024;
@@ -31,6 +31,15 @@ final class PlateFiles {
     private PlateFiles() {}
 
     static Path save(Path game, int width, int height, int[] argb, LocalDateTime time) throws IOException {
+        return writePng(game, width, height, argb, "copper-" + STAMP.format(time));
+    }
+
+    static Path saveCollage(Path game, CopperCollage collage, LocalDateTime time) throws IOException {
+        // Collages and original prints share a folder, but only originals are album pages.
+        return writePng(game, collage.width(), collage.height(), collage.pixels(), "collage-" + STAMP.format(time));
+    }
+
+    private static Path writePng(Path game, int width, int height, int[] argb, String stem) throws IOException {
         if (width <= 0 || height <= 0 || argb.length != (long) width * height) {
             throw new IllegalArgumentException("Incomplete copper print");
         }
@@ -44,7 +53,6 @@ final class PlateFiles {
             if (!ImageIO.write(image, "png", stream)) throw new IOException("Missing PNG encoder");
         }
         byte[] bytes = buffer.toByteArray();
-        String stem = NAME.format(time);
         for (int index = 0; ; index++) {
             Path file = folder.resolve(stem + (index == 0 ? "" : "-" + index) + ".png");
             try {
