@@ -70,7 +70,30 @@ class CopperCollageTest {
     }
 
     @Test
-    void exportsDoNotEnterTheAlbumOrReplaceAnything(@TempDir Path game) throws IOException {
+    void eachLayoutCanBeReopenedWithoutTheOriginals(@TempDir Path game) throws IOException {
+        var photos = new ArrayList<Path>();
+        var other = game.resolve("source");
+        int[] pixels = new int[384 * 240];
+        for (int i = 0; i < 6; i++) {
+            Arrays.fill(pixels, 0xFF305070 + i * 9);
+            photos.add(PlateFiles.save(other, 384, 240, pixels, WHEN));
+        }
+        for (int i = 2; i <= 6; i++) {
+            var made = CopperCollage.compose(photos.subList(0, i));
+            Path saved = PlateFiles.saveCollage(game, made, WHEN);
+            var view = PlateFiles.loadCollage(saved);
+            assertEquals(made.width(), view.width());
+            assertEquals(made.height(), view.height());
+            assertArrayEquals(made.pixels(), view.pixels());
+            assertThrows(IOException.class, () -> PlateFiles.load(saved));
+            assertThrows(IOException.class, () -> PlateFiles.thumbnail(saved));
+        }
+        assertTrue(PlateFiles.list(game).isEmpty());
+        assertEquals(5, PlateFiles.listCollages(game).size());
+    }
+
+    @Test
+    void exportsDoNotEnterThePickerOrReplaceAnything(@TempDir Path game) throws IOException {
         int[] clear = new int[384 * 240];
         var a = PlateFiles.save(game, 384, 240, clear, WHEN);
         var b = PlateFiles.save(game, 384, 240, clear, WHEN);
@@ -83,6 +106,8 @@ class CopperCollageTest {
         assertEquals("keep", Files.readString(existing));
         assertArrayEquals(before, Files.readAllBytes(a));
         assertEquals(List.of(b, a), PlateFiles.list(game));
+        assertEquals(List.of(exported, existing), PlateFiles.listCollages(game));
+        assertThrows(IOException.class, () -> PlateFiles.loadCollage(existing));
         var image = ImageIO.read(exported.toFile());
         assertArrayEquals(collage.pixels(), image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth()));
     }

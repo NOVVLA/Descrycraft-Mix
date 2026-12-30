@@ -24,19 +24,39 @@ final class PlateFiles {
     static final String FOLDER = "screenshots/descrycraft";
     static final int WIDTH = 384, HEIGHT = 240;
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("uuuuMMdd-HHmmss", Locale.ROOT);
-    private static final Pattern FILE = Pattern.compile("copper-[0-9]{8}-[0-9]{6}(?:-[1-9][0-9]{0,9})?\\.png");
-    private static final int STAMP_LENGTH = "copper-00000000-000000".length();
-    private static final int MAX_BYTES = 1024 * 1024;
+
+    private enum Kind {
+        PRINT("copper-", 1024 * 1024),
+        COLLAGE("collage-", 4 * 1024 * 1024);
+
+        final String prefix;
+        final Pattern pattern;
+        final int maxBytes;
+
+        Kind(String prefix, int maxBytes) {
+            this.prefix = prefix;
+            this.pattern = Pattern.compile(prefix + "[0-9]{8}-[0-9]{6}(?:-[1-9][0-9]{0,9})?\\.png");
+            this.maxBytes = maxBytes;
+        }
+
+        boolean matches(Path path) {
+            return pattern.matcher(path.getFileName().toString()).matches()
+                    && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS);
+        }
+
+        boolean supports(int width, int height) {
+            return this == PRINT ? width == WIDTH && height == HEIGHT : CopperCollage.supports(width, height);
+        }
+    }
 
     private PlateFiles() {}
 
     static Path save(Path game, int width, int height, int[] argb, LocalDateTime time) throws IOException {
-        return writePng(game, width, height, argb, "copper-" + STAMP.format(time));
+        return writePng(game, width, height, argb, Kind.PRINT.prefix + STAMP.format(time));
     }
 
     static Path saveCollage(Path game, CopperCollage collage, LocalDateTime time) throws IOException {
-        // Collages and original prints share a folder, but only originals are album pages.
-        return writePng(game, collage.width(), collage.height(), collage.pixels(), "collage-" + STAMP.format(time));
+        return writePng(game, collage.width(), collage.height(), collage.pixels(), Kind.COLLAGE.prefix + STAMP.format(time));
     }
 
     private static Path writePng(Path game, int width, int height, int[] argb, String stem) throws IOException {
@@ -65,14 +85,23 @@ final class PlateFiles {
 
     /** Only our own filename convention, newest first. Sort same-second copies numerically. */
     static List<Path> list(Path game) throws IOException {
+        return list(game, Kind.PRINT);
+    }
+
+    static List<Path> listCollages(Path game) throws IOException {
+        return list(game, Kind.COLLAGE);
+    }
+
+    private static List<Path> list(Path game, Kind kind) throws IOException {
         Path folder = game.resolve(FOLDER);
         if (Files.notExists(folder, LinkOption.NOFOLLOW_LINKS)) return List.of();
         requireAlbum(folder);
-        var order = Comparator.comparing((Path path) -> path.getFileName().toString().substring(0, STAMP_LENGTH))
+        int stemLength = kind.prefix.length() + "00000000-000000".length();
+        var order = Comparator.comparing((Path path) -> path.getFileName().toString().substring(0, stemLength))
                 .thenComparingInt(path -> path.getFileName().toString().length())
                 .thenComparing(path -> path.getFileName().toString());
         try (var files = Files.list(folder)) {
-            return files.filter(PlateFiles::isPrint).sorted(order.reversed()).toList();
+            return files.filter(kind::matches).sorted(order.reversed()).toList();
         }
     }
 
@@ -84,38 +113,41 @@ final class PlateFiles {
         }
     }
 
-    private static boolean isPrint(Path path) {
-        return FILE.matcher(path.getFileName().toString()).matches()
-                && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS);
-    }
-
     /** Read one saved PNG off-thread. Reject oversized or replaced files before allocating pixels. */
     static int[] load(Path path) throws IOException {
-        return decode(path, 1);
+        return pixels(decode(path, Kind.PRINT, 1));
     }
 
     static int[] thumbnail(Path path) throws IOException {
-        return decode(path, 2);
+        return pixels(decode(path, Kind.PRINT, 2));
     }
 
-    private static int[] decode(Path path, int sample) throws IOException {
+    static CopperCollage loadCollage(Path path) throws IOException {
+        BufferedImage image = decode(path, Kind.COLLAGE, 1);
+        return new CopperCollage(image.getWidth(), image.getHeight(), pixels(image));
+    }
+
+    private static int[] pixels(BufferedImage image) {
+        return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+    }
+
+    private static BufferedImage decode(Path path, Kind kind, int sample) throws IOException {
         requireAlbum(path.getParent());
-        if (!isPrint(path)) throw new IOException("Missing or invalid copper print");
+        if (!kind.matches(path)) throw new IOException("Missing or invalid copper print");
         byte[] bytes;
         try (var file = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
-            bytes = file.readNBytes(MAX_BYTES + 1);
+            bytes = file.readNBytes(kind.maxBytes + 1);
         }
-        if (bytes.length > MAX_BYTES) throw new IOException("Oversized copper print");
+        if (bytes.length > kind.maxBytes) throw new IOException("Oversized copper print");
         var reader = ImageIO.getImageReadersByFormatName("png").next();
         try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             reader.setInput(input, true, true);
-            if (reader.getWidth(0) != WIDTH || reader.getHeight(0) != HEIGHT) {
+            if (!kind.supports(reader.getWidth(0), reader.getHeight(0))) {
                 throw new IOException("Unexpected copper print dimensions");
             }
             var params = reader.getDefaultReadParam();
             params.setSourceSubsampling(sample, sample, 0, 0);
-            int width = WIDTH / sample;
-            return reader.read(0, params).getRGB(0, 0, width, HEIGHT / sample, null, 0, width);
+            return reader.read(0, params);
         } finally {
             reader.dispose();
         }

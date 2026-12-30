@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 
 /** A flattened local keepsake. Every panel shows the full print in pick order. */
 record CopperCollage(int width, int height, int[] pixels) {
@@ -53,10 +54,26 @@ record CopperCollage(int width, int height, int[] pixels) {
         return List.of(panels);
     }
 
-    static CopperCollage compose(List<Path> prints) throws IOException {
-        var panels = layout(prints.size());
+    private record Size(int width, int height) {}
+
+    private static Size size(List<Panel> panels) {
         int width = panels.stream().mapToInt(p -> p.x + p.width).max().orElseThrow() + MARGIN;
         int height = panels.stream().mapToInt(p -> p.y + p.height()).max().orElseThrow() + MARGIN;
+        return new Size(width, height);
+    }
+
+    // Keep the reader in sync with the writer without trusting a PNG's claimed pixel count.
+    private static final List<Size> SIZES = IntStream.rangeClosed(MIN, MAX)
+            .mapToObj(count -> size(layout(count))).toList();
+
+    static boolean supports(int width, int height) {
+        return SIZES.contains(new Size(width, height));
+    }
+
+    static CopperCollage compose(List<Path> prints) throws IOException {
+        var panels = layout(prints.size());
+        var size = size(panels);
+        int width = size.width(), height = size.height();
         var result = new CopperCollage(width, height, new int[width * height]);
         Arrays.fill(result.pixels, PAPER);
         result.outline(7, 7, width - 14, height - 14, 0xFFAA734B);

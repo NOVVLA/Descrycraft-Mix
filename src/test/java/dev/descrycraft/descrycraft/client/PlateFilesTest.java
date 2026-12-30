@@ -80,6 +80,37 @@ class PlateFilesTest {
     }
 
     @Test
+    void galleryIsIndependentAndOnlyDecodesExpectedCollageDimensions() throws IOException {
+        assertTrue(PlateFiles.listCollages(game).isEmpty());
+        assertFalse(Files.exists(game.resolve(PlateFiles.FOLDER)));
+        Path print = PlateFiles.save(game, 384, 240, new int[384 * 240], WHEN);
+        Path folder = print.getParent();
+        String stem = "collage-20261229-235102";
+        Path wrong = Files.copy(print, folder.resolve(stem + ".png"));
+        Path second = Files.createFile(folder.resolve(stem + "-2.png"));
+        Path tenth = Files.createFile(folder.resolve(stem + "-10.png"));
+        Path tooBig = Files.write(folder.resolve("collage-20261230-101010.png"), new byte[4 * 1024 * 1024 + 1]);
+        Files.createFile(folder.resolve(stem + "-0.png"));
+        Files.createDirectory(folder.resolve(stem + "-3.png"));
+        Files.createFile(folder.resolve("collage-edit.png"));
+        assertEquals(List.of(tooBig, tenth, second, wrong), PlateFiles.listCollages(game));
+        assertEquals(List.of(print), PlateFiles.list(game));
+        assertThrows(IOException.class, () -> PlateFiles.loadCollage(print));
+        assertThrows(IOException.class, () -> PlateFiles.loadCollage(wrong));
+        assertThrows(IOException.class, () -> PlateFiles.loadCollage(tooBig));
+    }
+
+    @Test
+    void linkedCollageIsExcludedFromGalleryAndCannotBeOpened() throws IOException {
+        Path print = PlateFiles.save(game, 384, 240, new int[384 * 240], WHEN);
+        Path file = PlateFiles.saveCollage(game, CopperCollage.compose(List.of(print, print)), WHEN);
+        Path link = file.resolveSibling("collage-20261229-235102-1.png");
+        link(link, file);
+        assertEquals(List.of(file), PlateFiles.listCollages(game));
+        assertThrows(IOException.class, () -> PlateFiles.loadCollage(link));
+    }
+
+    @Test
     void linkedAlbumCannotRedirectExportsOrPageReads() throws IOException {
         Path other = Files.createDirectory(game.resolve("other"));
         Path existing = PlateFiles.save(other, 384, 240, new int[384 * 240], WHEN);
@@ -87,6 +118,7 @@ class PlateFilesTest {
         Files.createDirectories(folder.getParent());
         link(folder, existing.getParent());
         assertThrows(IOException.class, () -> PlateFiles.list(game));
+        assertThrows(IOException.class, () -> PlateFiles.listCollages(game));
         assertThrows(IOException.class, () -> PlateFiles.load(folder.resolve(existing.getFileName())));
         assertThrows(IOException.class, () -> PlateFiles.save(game, 1, 1, new int[1], WHEN));
         assertEquals(List.of(existing), PlateFiles.list(other));
