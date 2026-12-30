@@ -17,7 +17,9 @@ next page blocks a seventh pick, clears the selection, then picks three prints a
 pages, closes a preview while it loads, resizes the reopened preview, verifies the
 export pixel by pixel and checks that the original album is intact. It reopens the saved
 collage through My collages, compares every pixel, changes GUI scale, turns pages and
-returns to the original print. Finally it checks that Escape
+returns to the original print. For a single print and a saved collage it opens Zoom,
+checks wheel, drag and keyboard controls, and makes sure that leaving the detail view
+does not release the underlying texture. Finally it checks that Escape
 returns to the original draft. It also opens Mods from the title screen, searches for
 Descrycraft, uses NeoForge's Config button and checks the return path. By default it
 stops before entering any world.

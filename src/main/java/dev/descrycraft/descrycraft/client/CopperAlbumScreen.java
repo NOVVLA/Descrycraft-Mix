@@ -49,6 +49,7 @@ final class CopperAlbumScreen extends CopperPrintScreen {
     private Button mode;
     private Button next;
     private Button collage;
+    private Button zoom;
 
     private CopperAlbumScreen(Section section, boolean pause) {
         super(section.title, section.texture);
@@ -81,9 +82,10 @@ final class CopperAlbumScreen extends CopperPrintScreen {
     @Override
     protected void init() {
         if (section == Section.SAVED) {
-            previous = action(0, label("plate.album.previous"), b -> turn(-1));
-            next = action(1, label("plate.album.next"), b -> turn(1));
-            action(2, CommonComponents.GUI_BACK, b -> onClose());
+            previous = action(0, 4, label("plate.album.previous"), b -> turn(-1));
+            addZoom(1, 4);
+            next = action(2, 4, label("plate.album.next"), b -> turn(1));
+            action(3, 4, CommonComponents.GUI_BACK, b -> onClose());
         } else {
             initPrints();
         }
@@ -126,16 +128,26 @@ final class CopperAlbumScreen extends CopperPrintScreen {
         for (int i = 0; i < thumbnails.length; i++) {
             thumbnails[i] = addRenderableWidget(new Thumbnail(i, layout));
         }
-        previous = action(0, 4, label("plate.album.previous"), b -> turn(-1));
-        mode = action(1, 4, label("plate.album.grid"), b -> {
+        int columns = picks == null ? 5 : 4;
+        previous = action(0, columns, label("plate.album.previous"), b -> turn(-1));
+        mode = action(1, columns, label("plate.album.grid"), b -> {
             if (picks == null) show(index, !overview);
             else {
                 picks.clear();
                 updateButtons();
             }
         });
-        next = action(2, 4, label("plate.album.next"), b -> turn(1));
-        action(3, 4, picks == null ? CommonComponents.GUI_BACK : CommonComponents.GUI_CANCEL, b -> onClose());
+        if (picks == null) addZoom(2, columns);
+        next = action(columns - 2, columns, label("plate.album.next"), b -> turn(1));
+        action(columns - 1, columns, picks == null ? CommonComponents.GUI_BACK : CommonComponents.GUI_CANCEL,
+                b -> onClose());
+    }
+
+    private void addZoom(int column, int columns) {
+        zoom = action(column, columns, label("detail.open"), b -> {
+            if (!overview && print != null) minecraft.gui.pushScreenLayer(new CopperDetailScreen(this));
+        });
+        zoom.setTooltip(Tooltip.create(label("detail.tip")));
     }
 
     private void openCollage() {
@@ -153,6 +165,7 @@ final class CopperAlbumScreen extends CopperPrintScreen {
         int start = overview ? CopperSheet.start(index) : index;
         previous.active = !loading && start > 0;
         next.active = !loading && start + (overview ? CopperSheet.COUNT : 1) < pages.size();
+        if (picks == null) zoom.active = !loading && !overview && print != null;
         if (section == Section.SAVED) return;
         if (picks == null) {
             mode.active = !loading && !pages.isEmpty();

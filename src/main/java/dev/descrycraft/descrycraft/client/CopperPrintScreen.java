@@ -25,8 +25,12 @@ abstract class CopperPrintScreen extends Screen {
     protected DynamicTexture print;
 
     CopperPrintScreen(String titleKey, String textureKey) {
+        this(titleKey, DescrycraftClient.id(textureKey));
+    }
+
+    CopperPrintScreen(String titleKey, Identifier image) {
         super(label(titleKey));
-        image = DescrycraftClient.id(textureKey);
+        this.image = image;
         fromWorld = minecraft.level != null;
     }
 

@@ -150,16 +150,30 @@ final class CopperCollageProbe {
                 require(screen.width == 320 && !image.isClosed(), "Resize lost the saved collage");
                 capture(mc, "collage-gallery.png");
             }
-            case 14 -> {
-                click(screen, NEXT);
+            case 14 -> CopperDetailProbe.open(mc, screen);
+            case 15 -> capture(mc, "collage-detail.png");
+            case 16 -> mc.options.guiScale().set(1);
+            case 17 -> {
+                require(screen.width == 640, "Resize in zoom failed");
+                CopperDetailProbe.close(screen);
+                var gallery = (CopperAlbumScreen) mc.gui.screen();
+                require(gallery.print.getPixels() == image && !image.isClosed(), "Zoom replaced the gallery texture");
+                System.out.println("CLIENT-CHECK zoom, fit, wheel, drag, keys, resize and shared texture passed");
+                click(gallery, NEXT);
                 require(image.isClosed(), "Turning gallery pages leaked a texture");
             }
-            case 15 -> {
+            case 18 -> {
                 var page = (CopperAlbumScreen) screen;
                 if (page.print == null) return false;
+                var older = PlateFiles.listCollages(game).get(1);
+                try (var decoded = NativeImage.read(Files.readAllBytes(older))) {
+                    require(Arrays.equals(page.print.getPixels().getPixels(), decoded.getPixels()),
+                            "Previous collage differs from its PNG");
+                    System.out.println("CLIENT-CHECK older collage verified " + older.getFileName());
+                }
                 require(screen.mouseScrolled(0, 0, 0, 1), "Gallery wheel did not return to the newest page");
             }
-            case 16 -> {
+            case 19 -> {
                 var page = (CopperAlbumScreen) screen;
                 if (page.print == null) return false;
                 image = page.print.getPixels();
@@ -167,7 +181,6 @@ final class CopperCollageProbe {
                 click(screen, CommonComponents.GUI_BACK);
                 require(image.isClosed() && mc.gui.screen() == album, "Gallery did not close cleanly");
                 require(originals.equals(PlateFiles.list(game)), "Gallery modified the original prints");
-                mc.options.guiScale().set(1);
                 System.out.println("CLIENT-CHECK saved gallery pixels, resize, turn, wheel, early close and return passed");
                 return true;
             }

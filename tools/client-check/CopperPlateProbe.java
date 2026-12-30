@@ -78,6 +78,7 @@ final class CopperPlateProbe {
                 if (!screen.getNarrationMessage().getString().endsWith(empty)) return false;
                 require(!widget(screen, PREVIOUS).active && !widget(screen, GRID).active && !widget(screen, NEXT).active,
                         "Empty album allowed navigation");
+                require(!widget(screen, CopperDetailProbe.OPEN).active, "Can zoom an empty album");
                 require(Files.notExists(folder), "Opening the album alone created a directory");
                 capture(minecraft, "album-empty.png");
             }
@@ -202,6 +203,7 @@ final class CopperPlateProbe {
             case 17 -> {
                 require(thumbnails(screen).size() == 6 && !widget(screen, PREVIOUS).active && widget(screen, NEXT).active,
                         "Missing thumbnails or incorrect page bounds");
+                require(!widget(screen, CopperDetailProbe.OPEN).active, "Can zoom a thumbnail sheet");
                 original = texture();
                 require(original.getWidth() == 576 && original.getHeight() == 240, "Unexpected contact sheet size");
                 capture(minecraft, "album-thumbnails.png");
@@ -237,6 +239,10 @@ final class CopperPlateProbe {
                 if (!screen.getNarrationMessage().getString().endsWith(".png")) return false;
                 original = texture();
                 require(Arrays.equals(firstPixels, original.getPixels()), "Wrong print from the second thumbnail");
+                CopperDetailProbe.open(minecraft, screen);
+                CopperDetailProbe.close(minecraft.gui.screen());
+                require(minecraft.gui.screen() == screen && texture() == original && !original.isClosed(),
+                        "Zoom closed the underlying print");
                 System.out.println("CLIENT-CHECK six thumbnails, End, Home and pixel-exact selection passed");
                 collage = new CopperCollageProbe(minecraft, screen);
             }
