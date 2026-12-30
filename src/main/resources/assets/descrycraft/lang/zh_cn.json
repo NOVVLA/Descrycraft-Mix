@@ -277,6 +277,8 @@
   "camera.descrycraft.plate.file": "已保存 %s",
   "camera.descrycraft.plate.failed": "保存失败，请检查文件夹权限和剩余空间。",
   "camera.descrycraft.plate.album": "本地相册",
+  "key.category.descrycraft.album": "Descrycraft 相册",
+  "key.descrycraft.album": "打开本地相册",
   "camera.descrycraft.plate.album.tip": "查看本机 %s 文件夹中的铜版照片。",
   "camera.descrycraft.plate.album.previous": "上一张",
   "camera.descrycraft.plate.album.next": "下一张",

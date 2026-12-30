@@ -294,7 +294,7 @@ public final class ClientMenuProbe {
         click(screen, widget(screen, label));
     }
 
-    private static void click(Screen screen, AbstractWidget widget) {
+    static void click(Screen screen, AbstractWidget widget) {
         Minecraft.getInstance().setLastInputType(InputType.MOUSE);
         var mouse = new MouseButtonEvent(widget.getX() + widget.getWidth() / 2.0,
                 widget.getY() + widget.getHeight() / 2.0, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));

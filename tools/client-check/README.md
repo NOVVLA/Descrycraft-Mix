@@ -47,8 +47,11 @@ LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless SDL_VIDEO_DRIVER=offscreen \
 ```
 
 For the in-game item check, add `-PdescrycraftCheckWorld` to either command. This creates
-a new peaceful singleplayer flat world in `build/client-check/game/saves/`, gives its test
-player a copper camera with the synthetic exposure, uses the held item, saves the print,
+a new peaceful singleplayer flat world in `build/client-check/game/saves/`. The test uses
+the pause menu, Options, Controls and Key Binds to assign F24 to Open local album on the
+isolated profile. It checks that menu input is ignored, sends two clicks through the
+client key mapping, opens one album empty-handed, and restores the previous binding.
+It then gives the test player a copper camera with the synthetic exposure, uses the held item, saves the print,
 opens its album and verifies that the item is unchanged upon returning to the game. It
 also uses the local cow model in two poses to detect an unintended fallback silhouette,
 then develops a 64-layer sample twice and compares every pixel. No animals are added to

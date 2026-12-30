@@ -62,7 +62,12 @@ final class CopperAlbumScreen extends CopperPrintScreen {
         // NeoForge pops this layer on Back/Escape. Leave the settings draft or developed
         // plate intact underneath it, including through resizes. Each owns its own texture.
         var parent = minecraft.gui.screen();
-        if (parent != null) minecraft.gui.pushScreenLayer(new CopperAlbumScreen(Section.PRINTS, parent.isPauseScreen()));
+        if (parent != null) {
+            minecraft.gui.pushScreenLayer(new CopperAlbumScreen(Section.PRINTS, parent.isPauseScreen()));
+        } else {
+            // The optional key opens a top-level menu. Escape returns straight to the game.
+            minecraft.gui.setScreen(new CopperAlbumScreen(Section.PRINTS, true));
+        }
     }
 
     @Override

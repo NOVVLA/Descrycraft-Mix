@@ -277,6 +277,8 @@
   "camera.descrycraft.plate.file": "Saved %s",
   "camera.descrycraft.plate.failed": "Could not save. Check folder access and free space.",
   "camera.descrycraft.plate.album": "Local album",
+  "key.category.descrycraft.album": "Descrycraft album",
+  "key.descrycraft.album": "Open local album",
   "camera.descrycraft.plate.album.tip": "Browse saved copper prints in %s on this device.",
   "camera.descrycraft.plate.album.previous": "Previous",
   "camera.descrycraft.plate.album.next": "Next",

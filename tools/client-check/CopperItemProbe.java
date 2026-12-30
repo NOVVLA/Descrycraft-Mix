@@ -29,6 +29,7 @@ import static dev.descrycraft.descrycraft.client.ClientMenuProbe.*;
 final class CopperItemProbe {
     private final Minecraft mc;
     private final Plate fixture = CopperPlateProbe.plate(CopperPlateProbe.landscape());
+    private final AlbumShortcutProbe shortcut = new AlbumShortcutProbe();
     private CompletableFuture<Void> delivered;
     private CopperPlateScreen viewer;
     private int step;
@@ -56,6 +57,7 @@ final class CopperItemProbe {
     }
 
     boolean advance() throws IOException {
+        if (!shortcut.advance(mc)) return false;
         switch (step) {
             case 0 -> {
                 if (mc.player == null || mc.gameMode == null || mc.gui.screen() != null) return false;
