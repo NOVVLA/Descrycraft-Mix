@@ -74,6 +74,14 @@ final class PlateFiles {
 
     /** Read one saved PNG off-thread. Reject oversized or replaced files before allocating pixels. */
     static int[] load(Path path) throws IOException {
+        return decode(path, 1);
+    }
+
+    static int[] thumbnail(Path path) throws IOException {
+        return decode(path, 2);
+    }
+
+    private static int[] decode(Path path, int sample) throws IOException {
         if (!isPrint(path)) throw new IOException("Missing or invalid copper print");
         byte[] bytes;
         try (var file = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
@@ -86,7 +94,10 @@ final class PlateFiles {
             if (reader.getWidth(0) != WIDTH || reader.getHeight(0) != HEIGHT) {
                 throw new IOException("Unexpected copper print dimensions");
             }
-            return reader.read(0).getRGB(0, 0, WIDTH, HEIGHT, null, 0, WIDTH);
+            var params = reader.getDefaultReadParam();
+            params.setSourceSubsampling(sample, sample, 0, 0);
+            int width = WIDTH / sample;
+            return reader.read(0, params).getRGB(0, 0, width, HEIGHT / sample, null, 0, width);
         } finally {
             reader.dispose();
         }
