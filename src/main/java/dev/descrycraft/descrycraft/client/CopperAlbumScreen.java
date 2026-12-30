@@ -20,6 +20,21 @@ import org.jspecify.annotations.Nullable;
 
 /** Read-only local album. Only the selected page is decoded or uploaded. */
 final class CopperAlbumScreen extends CopperPrintScreen {
+    private enum Section {
+        PRINTS("plate.album", "copper_album"),
+        PICKER("collage.pick", "copper_picker"),
+        SAVED("collage.library", "copper_saved");
+
+        final String title;
+        final String texture;
+
+        Section(String title, String texture) {
+            this.title = title;
+            this.texture = texture;
+        }
+    }
+
+    private final Section section;
     private final boolean pause;
     private final CopperCollage.@Nullable Selection picks;
     private List<Path> pages = List.of();
@@ -35,25 +50,18 @@ final class CopperAlbumScreen extends CopperPrintScreen {
     private Button next;
     private Button collage;
 
-    private CopperAlbumScreen(boolean pause) {
-        super("plate.album", "copper_album");
+    private CopperAlbumScreen(Section section, boolean pause) {
+        super(section.title, section.texture);
+        this.section = section;
         this.pause = pause;
-        picks = null;
-    }
-
-    private CopperAlbumScreen(CopperAlbumScreen album) {
-        super("collage.pick", "copper_picker");
-        pause = album.pause;
-        pages = album.pages;
-        index = album.index;
-        picks = new CopperCollage.Selection();
+        picks = section == Section.PICKER ? new CopperCollage.Selection() : null;
     }
 
     static void openAlbum(Minecraft minecraft) {
         // NeoForge pops this layer on Back/Escape. Leave the settings draft or developed
         // plate intact underneath it, including through resizes. Each owns its own texture.
         var parent = minecraft.gui.screen();
-        if (parent != null) minecraft.gui.pushScreenLayer(new CopperAlbumScreen(parent.isPauseScreen()));
+        if (parent != null) minecraft.gui.pushScreenLayer(new CopperAlbumScreen(Section.PRINTS, parent.isPauseScreen()));
     }
 
     @Override
@@ -62,9 +70,58 @@ final class CopperAlbumScreen extends CopperPrintScreen {
     }
 
     @Override
+    protected int headerRadius() {
+        return switch (section) {
+            case PRINTS -> 76;
+            case PICKER -> 46;
+            case SAVED -> 0;
+        };
+    }
+
+    @Override
     protected void init() {
-        collage = addRenderableWidget(Button.builder(label("collage.create"), b -> openCollage())
-                .bounds(width / 2 - 46, 2, 92, 16).build());
+        if (section == Section.SAVED) {
+            previous = action(0, label("plate.album.previous"), b -> turn(-1));
+            next = action(1, label("plate.album.next"), b -> turn(1));
+            action(2, CommonComponents.GUI_BACK, b -> onClose());
+        } else {
+            initPrints();
+        }
+        var tip = Tooltip.create(label("plate.album.navigation"));
+        previous.setTooltip(tip);
+        next.setTooltip(tip);
+        updateButtons();
+        if (started) return;
+        started = true;
+        if (picks != null) {
+            show(index, true);
+            return;
+        }
+        Path game = minecraft.gameDirectory.toPath();
+        boolean saved = section == Section.SAVED;
+        read(() -> saved ? PlateFiles.listCollages(game) : PlateFiles.list(game), files -> {
+            pages = files;
+            if (files.isEmpty()) {
+                placeholder = label(saved ? "collage.library.empty" : "plate.album.empty");
+                caption = label(saved ? "collage.library.hint" : "plate.album.hint");
+            } else {
+                show(0, false);
+            }
+        });
+    }
+
+    private void initPrints() {
+        int left = width / 2 - headerRadius();
+        collage = addRenderableWidget(Button.builder(label(picks == null ? "collage.create" : "collage.preview"),
+                b -> openCollage()).bounds(left, 2, picks == null ? 80 : 92, 16).build());
+        collage.setTooltip(Tooltip.create(label("collage.create.tip")));
+        if (picks == null) {
+            // A player may have kept only the exported collages, so this is always available.
+            var saved = addRenderableWidget(Button.builder(label("collage.library"),
+                    b -> minecraft.gui.pushScreenLayer(new CopperAlbumScreen(Section.SAVED, pause)))
+                    .bounds(left + 84, 2, 68, 16).build());
+            saved.setTooltip(Tooltip.create(label("collage.library.tip")));
+        }
         var layout = CopperSheet.Layout.fit(width, height);
         for (int i = 0; i < thumbnails.length; i++) {
             thumbnails[i] = addRenderableWidget(new Thumbnail(i, layout));
@@ -79,49 +136,32 @@ final class CopperAlbumScreen extends CopperPrintScreen {
         });
         next = action(2, 4, label("plate.album.next"), b -> turn(1));
         action(3, 4, picks == null ? CommonComponents.GUI_BACK : CommonComponents.GUI_CANCEL, b -> onClose());
-        var tip = Tooltip.create(label("plate.album.navigation"));
-        previous.setTooltip(tip);
-        next.setTooltip(tip);
-        updateButtons();
-        if (!started) {
-            started = true;
-            if (picks != null) {
-                show(index, true);
-                return;
-            }
-            Path game = minecraft.gameDirectory.toPath();
-            read(() -> PlateFiles.list(game), files -> {
-                pages = files;
-                if (files.isEmpty()) {
-                    placeholder = label("plate.album.empty");
-                    caption = label("plate.album.hint");
-                } else {
-                    show(0, false);
-                }
-            });
-        }
     }
 
     private void openCollage() {
-        if (picks == null) minecraft.gui.pushScreenLayer(new CopperAlbumScreen(this));
-        else if (picks.ready()) minecraft.gui.pushScreenLayer(new CopperCollageScreen(picks.snapshot(), pause));
+        if (picks == null) {
+            var picker = new CopperAlbumScreen(Section.PICKER, pause);
+            picker.pages = pages;
+            picker.index = index;
+            minecraft.gui.pushScreenLayer(picker);
+        } else if (picks.ready()) {
+            minecraft.gui.pushScreenLayer(new CopperCollageScreen(picks.snapshot(), pause));
+        }
     }
 
     private void updateButtons() {
         int start = overview ? CopperSheet.start(index) : index;
         previous.active = !loading && start > 0;
         next.active = !loading && start + (overview ? CopperSheet.COUNT : 1) < pages.size();
+        if (section == Section.SAVED) return;
         if (picks == null) {
             mode.active = !loading && !pages.isEmpty();
             mode.setMessage(label(overview ? "plate.album.single" : "plate.album.grid"));
             collage.active = !loading && pages.size() >= CopperCollage.MIN;
-            collage.setTooltip(Tooltip.create(label("collage.create.tip")));
         } else {
             mode.active = !loading && picks.count() > 0;
             mode.setMessage(label("collage.clear"));
             collage.active = !loading && picks.ready();
-            collage.setMessage(label("collage.preview"));
-            collage.setTooltip(Tooltip.create(label("collage.create.tip")));
             caption = label("collage.count", picks.count(), CopperCollage.MAX);
         }
         for (int i = 0; i < thumbnails.length; i++) {
@@ -163,14 +203,19 @@ final class CopperAlbumScreen extends CopperPrintScreen {
             Path file = pages.get(page);
             detail = label("plate.album.page", page + 1, pages.size());
             caption = Component.literal(file.getFileName().toString());
-            read(() -> PlateFiles.load(file), pixels -> upload(pixels, PlateFiles.WIDTH, PlateFiles.HEIGHT));
+            if (section == Section.SAVED) {
+                read(() -> PlateFiles.loadCollage(file), c -> upload(c.pixels(), c.width(), c.height()));
+            } else {
+                read(() -> PlateFiles.load(file), pixels -> upload(pixels, PlateFiles.WIDTH, PlateFiles.HEIGHT));
+            }
         }
         return true;
     }
 
     @Override
     protected void extractPrint(GuiGraphicsExtractor g) {
-        if (!overview || print == null) super.extractPrint(g);
+        if (section == Section.SAVED && print != null) extractCollage(g);
+        else if (!overview || print == null) super.extractPrint(g);
     }
 
     private final class Thumbnail extends Button {
@@ -252,7 +297,8 @@ final class CopperAlbumScreen extends CopperPrintScreen {
                 ready.accept(result);
             } else {
                 LogUtils.getLogger().warn("Could not read copper album page", error);
-                placeholder = label(pages.isEmpty() ? "plate.album.unavailable" : "plate.album.unreadable");
+                placeholder = label(pages.isEmpty() ? "plate.album.unavailable"
+                        : section == Section.SAVED ? "collage.library.unreadable" : "plate.album.unreadable");
                 captionColor = ERROR;
             }
             updateButtons();

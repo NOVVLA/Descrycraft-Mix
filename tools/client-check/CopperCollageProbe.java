@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -16,6 +17,7 @@ import static dev.descrycraft.descrycraft.client.CopperPlateProbe.thumbnails;
 
 /** Select prints on two sheets and compare the exported PNG with both the originals and the preview. */
 final class CopperCollageProbe {
+    static final Component LIBRARY = Component.translatable("camera.descrycraft.collage.library");
     private static final Component PREVIEW = Component.translatable("camera.descrycraft.collage.preview");
     private static final Component CLEAR = Component.translatable("camera.descrycraft.collage.clear");
     private static final Component NEXT = Component.translatable("camera.descrycraft.plate.album.next");
@@ -26,6 +28,8 @@ final class CopperCollageProbe {
     private final List<Path> originals;
     private final List<Path> before;
     private NativeImage image;
+    private int[] exported;
+    private Path newest;
     private int step;
 
     CopperCollageProbe(Minecraft mc, Screen album) throws IOException {
@@ -33,6 +37,9 @@ final class CopperCollageProbe {
         this.album = album;
         game = mc.gameDirectory.toPath();
         originals = PlateFiles.list(game);
+        if (PlateFiles.listCollages(game).isEmpty()) {
+            PlateFiles.saveCollage(game, CopperCollage.compose(originals.subList(0, 2)), LocalDateTime.now().minusDays(1));
+        }
         before = collages();
         click(album, Component.translatable("camera.descrycraft.collage.create"));
     }
@@ -107,9 +114,11 @@ final class CopperCollageProbe {
                 if (!screen.getNarrationMessage().getString().endsWith(".png")) return false;
                 var added = collages().stream().filter(path -> !before.contains(path)).toList();
                 require(added.size() == 1, "A collage export must create one PNG");
-                try (var decoded = NativeImage.read(Files.readAllBytes(added.getFirst()))) {
+                newest = added.getFirst();
+                exported = image.getPixels();
+                try (var decoded = NativeImage.read(Files.readAllBytes(newest))) {
                     require(image.getWidth() == decoded.getWidth() && image.getHeight() == decoded.getHeight()
-                            && Arrays.equals(image.getPixels(), decoded.getPixels()), "Saved collage differs from preview");
+                            && Arrays.equals(exported, decoded.getPixels()), "Saved collage differs from preview");
                     System.out.println("CLIENT-CHECK cross-page collage verified " + decoded.getWidth() + "x"
                             + decoded.getHeight() + " " + added.getFirst().getFileName());
                 }
@@ -121,6 +130,45 @@ final class CopperCollageProbe {
                 require(widget(screen, PREVIEW).active, "Lost picks after export");
                 click(screen, CommonComponents.GUI_CANCEL);
                 require(mc.gui.screen() == album, "Closing picker lost the initial album");
+                click(album, LIBRARY);
+                click(mc.gui.screen(), CommonComponents.GUI_BACK);
+                require(mc.gui.screen() == album, "Closing a pending gallery read lost the album");
+                click(album, LIBRARY);
+            }
+            case 12 -> {
+                require(screen instanceof CopperAlbumScreen && screen != album && screen.isPauseScreen(),
+                        "Missing saved collage gallery");
+                var gallery = (CopperAlbumScreen) screen;
+                if (gallery.print == null) return false;
+                image = gallery.print.getPixels();
+                require(screen.getNarrationMessage().getString().endsWith(newest.getFileName().toString())
+                        && Arrays.equals(exported, image.getPixels()), "Newest saved collage did not round-trip");
+                require(widget(screen, NEXT).active && thumbnails(screen).isEmpty(), "Incorrect gallery controls");
+                mc.options.guiScale().set(2);
+            }
+            case 13 -> {
+                require(screen.width == 320 && !image.isClosed(), "Resize lost the saved collage");
+                capture(mc, "collage-gallery.png");
+            }
+            case 14 -> {
+                click(screen, NEXT);
+                require(image.isClosed(), "Turning gallery pages leaked a texture");
+            }
+            case 15 -> {
+                var page = (CopperAlbumScreen) screen;
+                if (page.print == null) return false;
+                require(screen.mouseScrolled(0, 0, 0, 1), "Gallery wheel did not return to the newest page");
+            }
+            case 16 -> {
+                var page = (CopperAlbumScreen) screen;
+                if (page.print == null) return false;
+                image = page.print.getPixels();
+                require(Arrays.equals(image.getPixels(), exported), "Wrong collage after turning pages");
+                click(screen, CommonComponents.GUI_BACK);
+                require(image.isClosed() && mc.gui.screen() == album, "Gallery did not close cleanly");
+                require(originals.equals(PlateFiles.list(game)), "Gallery modified the original prints");
+                mc.options.guiScale().set(1);
+                System.out.println("CLIENT-CHECK saved gallery pixels, resize, turn, wheel, early close and return passed");
                 return true;
             }
             default -> throw new AssertionError("Unexpected collage step");

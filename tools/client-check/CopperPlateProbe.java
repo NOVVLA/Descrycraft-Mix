@@ -51,7 +51,7 @@ final class CopperPlateProbe {
         folder = mc.gameDirectory.toPath().resolve(PlateFiles.FOLDER);
         CameraScreen.inspect(Plate.NEW);
         if (Files.notExists(folder)) {
-            step = -1;
+            step = -3;
             click(minecraft.gui.screen(), ALBUM);
         } else {
             preparePrints();
@@ -72,7 +72,7 @@ final class CopperPlateProbe {
 
     boolean advance(Screen screen) throws IOException {
         switch (step) {
-            case -1 -> {
+            case -3 -> {
                 require(screen instanceof CopperAlbumScreen, "Missing empty album");
                 String empty = Component.translatable("camera.descrycraft.plate.album.empty").getString();
                 if (!screen.getNarrationMessage().getString().endsWith(empty)) return false;
@@ -80,8 +80,17 @@ final class CopperPlateProbe {
                         "Empty album allowed navigation");
                 require(Files.notExists(folder), "Opening the album alone created a directory");
                 capture(minecraft, "album-empty.png");
+            }
+            case -2 -> click(screen, CopperCollageProbe.LIBRARY);
+            case -1 -> {
+                String empty = Component.translatable("camera.descrycraft.collage.library.empty").getString();
+                if (!screen.getNarrationMessage().getString().endsWith(empty)) return false;
+                require(!widget(screen, PREVIOUS).active && !widget(screen, NEXT).active,
+                        "Empty collage gallery allowed navigation");
+                require(Files.notExists(folder), "Opening the empty gallery created a folder");
                 click(screen, CommonComponents.GUI_BACK);
-                System.out.println("CLIENT-CHECK fresh empty album and read-only access passed");
+                click(minecraft.gui.screen(), CommonComponents.GUI_BACK);
+                System.out.println("CLIENT-CHECK fresh empty album, saved collages and read-only access passed");
                 preparePrints();
             }
             case 0 -> {

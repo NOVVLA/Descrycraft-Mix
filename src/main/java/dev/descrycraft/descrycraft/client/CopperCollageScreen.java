@@ -62,15 +62,8 @@ final class CopperCollageScreen extends CopperExportScreen {
 
     @Override
     protected void extractPrint(GuiGraphicsExtractor g) {
-        if (print == null) {
-            super.extractPrint(g);
-            return;
-        }
-        var pixels = print.getPixels();
-        double scale = Math.min((width - 32.0) / pixels.getWidth(), (height - 80.0) / pixels.getHeight());
-        int w = (int) Math.round(pixels.getWidth() * scale);
-        int h = (int) Math.round(pixels.getHeight() * scale);
-        extractFrame(g, (width - w) / 2, 28 + (height - 80 - h) / 2, w, h);
+        if (print == null) super.extractPrint(g);
+        else extractCollage(g);
     }
 
     @Override

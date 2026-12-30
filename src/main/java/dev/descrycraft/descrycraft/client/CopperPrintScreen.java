@@ -101,11 +101,19 @@ abstract class CopperPrintScreen extends Screen {
                 : ComponentRenderUtils.clipText(message, font, limit);
     }
 
+    /** Space reserved on each side of the centre for header buttons. */
+    protected int headerRadius() {
+        return 0;
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float tick) {
-        int right = width - 10 - font.width(detail);
-        g.text(font, fit(title, right - 18), 10, 7, COPPER, false);
-        g.text(font, detail, right, 7, PAPER, false);
+        int radius = headerRadius();
+        int limit = radius == 0 ? width - 64 : width / 2 - radius - 14;
+        var counter = fit(detail, limit);
+        int right = width - 10 - font.width(counter);
+        g.text(font, fit(title, radius == 0 ? right - 18 : limit), 10, 7, COPPER, false);
+        g.text(font, counter, right, 7, PAPER, false);
         g.fill(8, 19, width - 8, 20, 0x706C4933);
         extractPrint(g);
         g.centeredText(font, fit(caption, width - 16), width / 2, height - 42, captionColor);
@@ -117,6 +125,14 @@ abstract class CopperPrintScreen extends Screen {
         int scale = Math.clamp(Math.min((width - 32) / 8, (height - 80) / 5), 1, 96);
         int w = 8 * scale, h = 5 * scale, x = (width - w) / 2, y = 28 + (height - 80 - h) / 2;
         extractFrame(g, x, y, w, h);
+    }
+
+    protected final void extractCollage(GuiGraphicsExtractor g) {
+        var pixels = print.getPixels();
+        double scale = Math.min((width - 32.0) / pixels.getWidth(), (height - 80.0) / pixels.getHeight());
+        int w = (int) Math.round(pixels.getWidth() * scale);
+        int h = (int) Math.round(pixels.getHeight() * scale);
+        extractFrame(g, (width - w) / 2, 28 + (height - 80 - h) / 2, w, h);
     }
 
     protected final void extractFrame(GuiGraphicsExtractor g, int x, int y, int w, int h) {

@@ -6,7 +6,8 @@ uses the vanilla Options shortcut and the NeoForge config factory, switches GUI 
 keyboard navigation, and checks rollback and persistence. It then opens the copper plate viewer
 with a synthetic landscape, checks its texture lifetime, compares two exported PNGs with
 the displayed pixels, and reopens them through the local album using the keyboard and
-mouse wheel. On a fresh profile, it checks the empty album before creating any prints.
+mouse wheel. On a fresh profile, it checks the empty album and the saved collage gallery
+before creating any prints. Opening either should leave the folder absent.
 It adds five synthetic landscapes so even a new album has two sheets. It
 opens the album from settings, closes a pending read, and covers a loading grid with a
 temporary NeoForge screen layer. It reloads the resource packs while viewing thumbnails,
@@ -14,7 +15,9 @@ checks Home and End and then compares a selected
 print with the matching original. The collage check fills all six slots, checks that the
 next page blocks a seventh pick, clears the selection, then picks three prints across two
 pages, closes a preview while it loads, resizes the reopened preview, verifies the
-export pixel by pixel and checks that the original album is intact. Finally it checks that Escape
+export pixel by pixel and checks that the original album is intact. It reopens the saved
+collage through My collages, compares every pixel, changes GUI scale, turns pages and
+returns to the original print. Finally it checks that Escape
 returns to the original draft. It also opens Mods from the title screen, searches for
 Descrycraft, uses NeoForge's Config button and checks the return path. By default it
 stops before entering any world.

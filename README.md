@@ -2,7 +2,7 @@
 
 **Minecraft Java 版 26.3 · NeoForge · Java 25**
 
-**开发版 1.1.8-dev** 支持在小窗口里调整界面、撤销设置，并在[本地相册](#设置与本地相册)中把多张铜版照片拼成一张旅行纪念图。下方的公开下载仍是正式版 1.0.0。[查看变更日志](CHANGELOG.md)
+**开发版 1.1.9-dev** 可在[本地相册](#设置与本地相册)中把铜版照片拼成旅行纪念图，保存后随时从「已存拼图」翻看。下方的公开下载仍是正式版 1.0.0。[查看变更日志](CHANGELOG.md)
 
 站在峡谷边，先把侦查无人机放下去。你可以沿着岩壁找洞口，悬停后转动云台看清远处的箱子，也可以戴上飞控眼镜，看一片黑暗的洞穴逐渐浮出青紫色的轮廓。按 **V** 回到自己的视角，无人机留在原地；按 **R**，才是把它收回来。
 
@@ -19,7 +19,7 @@
 
 公开发布的 [Mix 1.0.0](https://github.com/NOVVLA/Descrycraft-Mix/releases/tag/1.0.0) 和本分支开发版有不同的功能。[正式版源码](https://github.com/NOVVLA/Descrycraft-Mix/tree/1.0.0) 和 [26.3 开发分支](https://github.com/NOVVLA/Descrycraft-Mix/tree/dev/Drone-Flight-Overhaul) 可分别查阅。默认分支 `main` 仍为 1.21.1。
 
-使用本分支时，请在仓库根目录用 JDK 25 执行 `./gradlew build`，Windows 使用 `.\gradlew.bat build`。将 `build/libs/Descrycraft-1.1.8-dev.jar` 放入 Minecraft 26.3 的 NeoForge 实例。本分支以 NeoForge 26.3.0.115 构建和验证。请不要和旧版 JAR 同时加载。
+本地开发版包含尚未推送的提交。请使用配套源码包，确认 `gradle.properties` 中的 `mod_version` 为 `1.1.9-dev`。在源码根目录用 JDK 25 执行 `./gradlew build`，Windows 使用 `.\gradlew.bat build`。将 `build/libs/Descrycraft-1.1.9-dev.jar` 放入 Minecraft 26.3 的 NeoForge 实例的 `mods` 文件夹。本版以 NeoForge 26.3.0.115 构建和验证。请不要和旧版 JAR 同时加载。
 
 ## 设置与本地相册
 
@@ -36,6 +36,8 @@ HUD 页可以选择预设色，或输入 `#RGB` 和 `#RRGGBB` 格式的颜色。
 选择「制作拼图」，依次选中 2 至 6 张照片。缩略图左上角的编号就是拼图顺序，选中后可以翻页继续挑选。再次点击已选照片可以取消，点击「清空选择」可以重新排列。点击「预览」检查排版，再选「保存 PNG」。返回选择页时，已选的照片仍会保留。
 
 拼图保留每张照片的完整画面。在三张布局中，第一张会占据左侧大格。选五张时，前两张会占据上排。新文件保存在 `screenshots/descrycraft/collage-日期-时间.png`，不修改原片，也不占用相册页码。
+
+在相册顶部打开「已存拼图」，可单独翻看本机保存的拼图，包括 1.1.8-dev 导出的作品。即使原片已移走也能打开。按 Esc 或点返回，回到刚才那张照片。拼图按原有比例完整显示，无法再选作原片。若某张拼图损坏，可直接翻到下一张。
 
 相册按保存时间从新到旧排列，只读取此模组格式的本地 PNG。它不跟随存档或服务器同步。保存的叠印无法拆分为单次曝光。请将 `screenshots/descrycraft` 保留为普通文件夹。相册不会打开指向其他位置的照片符号链接，导出时也会避开同名链接。
 
@@ -262,7 +264,7 @@ HUD 页可以选择预设色，或输入 `#RGB` 和 `#RRGGBB` 格式的颜色。
 - `/descrycraft shake false`：关闭本机的镜头震动。改成 `true` 恢复，不带参数查看状态。
 - `/descrycraft doorinteract false`：关闭这个世界的无人机开门功能。改成 `true` 恢复，不带参数查看状态。
 - `/descrycraft dimension`：查看当前维度、上次记录和无人机状态。
-- 进服时提示版本不匹配，请确认双方使用同一份 JAR。1.0.0 正式版使用网络协议 9，当前 1.1.8-dev 使用协议 19。
+- 进服时提示版本不匹配，请确认双方使用同一份 JAR。1.0.0 正式版使用网络协议 9，当前 1.1.9-dev 使用协议 19。
 
 </details>
 
