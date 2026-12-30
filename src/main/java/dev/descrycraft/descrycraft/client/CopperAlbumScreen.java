@@ -13,14 +13,15 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
+import org.jspecify.annotations.Nullable;
 
 /** Read-only local album. Only the selected page is decoded or uploaded. */
 final class CopperAlbumScreen extends CopperPrintScreen {
     private final boolean pause;
+    private final CopperCollage.@Nullable Selection picks;
     private List<Path> pages = List.of();
     private int index;
     private boolean started;
@@ -32,10 +33,20 @@ final class CopperAlbumScreen extends CopperPrintScreen {
     private Button previous;
     private Button mode;
     private Button next;
+    private Button collage;
 
     private CopperAlbumScreen(boolean pause) {
         super("plate.album", "copper_album");
         this.pause = pause;
+        picks = null;
+    }
+
+    private CopperAlbumScreen(CopperAlbumScreen album) {
+        super("collage.pick", "copper_picker");
+        pause = album.pause;
+        pages = album.pages;
+        index = album.index;
+        picks = new CopperCollage.Selection();
     }
 
     static void openAlbum(Minecraft minecraft) {
@@ -52,20 +63,32 @@ final class CopperAlbumScreen extends CopperPrintScreen {
 
     @Override
     protected void init() {
+        collage = addRenderableWidget(Button.builder(label("collage.create"), b -> openCollage())
+                .bounds(width / 2 - 46, 2, 92, 16).build());
         var layout = CopperSheet.Layout.fit(width, height);
         for (int i = 0; i < thumbnails.length; i++) {
             thumbnails[i] = addRenderableWidget(new Thumbnail(i, layout));
         }
         previous = action(0, 4, label("plate.album.previous"), b -> turn(-1));
-        mode = action(1, 4, label("plate.album.grid"), b -> show(index, !overview));
+        mode = action(1, 4, label("plate.album.grid"), b -> {
+            if (picks == null) show(index, !overview);
+            else {
+                picks.clear();
+                updateButtons();
+            }
+        });
         next = action(2, 4, label("plate.album.next"), b -> turn(1));
-        action(3, 4, CommonComponents.GUI_BACK, b -> onClose());
+        action(3, 4, picks == null ? CommonComponents.GUI_BACK : CommonComponents.GUI_CANCEL, b -> onClose());
         var tip = Tooltip.create(label("plate.album.navigation"));
         previous.setTooltip(tip);
         next.setTooltip(tip);
         updateButtons();
         if (!started) {
             started = true;
+            if (picks != null) {
+                show(index, true);
+                return;
+            }
             Path game = minecraft.gameDirectory.toPath();
             read(() -> PlateFiles.list(game), files -> {
                 pages = files;
@@ -79,16 +102,43 @@ final class CopperAlbumScreen extends CopperPrintScreen {
         }
     }
 
+    private void openCollage() {
+        if (picks == null) minecraft.gui.pushScreenLayer(new CopperAlbumScreen(this));
+        else if (picks.ready()) minecraft.gui.pushScreenLayer(new CopperCollageScreen(picks.snapshot(), pause));
+    }
+
     private void updateButtons() {
         int start = overview ? CopperSheet.start(index) : index;
         previous.active = !loading && start > 0;
         next.active = !loading && start + (overview ? CopperSheet.COUNT : 1) < pages.size();
-        mode.active = !loading && !pages.isEmpty();
-        mode.setMessage(label(overview ? "plate.album.single" : "plate.album.grid"));
+        if (picks == null) {
+            mode.active = !loading && !pages.isEmpty();
+            mode.setMessage(label(overview ? "plate.album.single" : "plate.album.grid"));
+            collage.active = !loading && pages.size() >= CopperCollage.MIN;
+            collage.setTooltip(Tooltip.create(label("collage.create.tip")));
+        } else {
+            mode.active = !loading && picks.count() > 0;
+            mode.setMessage(label("collage.clear"));
+            collage.active = !loading && picks.ready();
+            collage.setMessage(label("collage.preview"));
+            collage.setTooltip(Tooltip.create(label("collage.create.tip")));
+            caption = label("collage.count", picks.count(), CopperCollage.MAX);
+        }
         for (int i = 0; i < thumbnails.length; i++) {
             var tile = thumbnails[i];
             tile.visible = overview && print != null && start + i < pages.size();
             if (tile.visible) tile.bind(start + i, (readable & (1 << i)) != 0);
+        }
+    }
+
+    private void select(int slot) {
+        int page = CopperSheet.start(index) + slot;
+        if (picks == null) {
+            show(page, false);
+        } else {
+            picks.toggle(pages.get(page));
+            updateButtons();
+            triggerImmediateNarration(true);
         }
     }
 
@@ -118,15 +168,6 @@ final class CopperAlbumScreen extends CopperPrintScreen {
         return true;
     }
 
-    // Only the active screen creates native resources, and only on the render thread.
-    private void upload(int[] pixels, int w, int h) {
-        var texture = new DynamicTexture(() -> "Descrycraft copper album", w, h, false);
-        var raster = texture.getPixels();
-        for (int i = 0; i < pixels.length; i++) raster.setPixel(i % w, i / w, pixels[i]);
-        texture.upload();
-        showPrint(texture);
-    }
-
     @Override
     protected void extractPrint(GuiGraphicsExtractor g) {
         if (!overview || print == null) super.extractPrint(g);
@@ -135,19 +176,27 @@ final class CopperAlbumScreen extends CopperPrintScreen {
     private final class Thumbnail extends Button {
         private final int slot;
         private boolean available;
+        private int order;
         private Component summary;
 
         Thumbnail(int slot, CopperSheet.Layout layout) {
             super(layout.x(slot), layout.y(slot), layout.width(), layout.height(), Component.empty(),
-                    b -> show(CopperSheet.start(index) + slot, false), DEFAULT_NARRATION);
+                    b -> select(slot), DEFAULT_NARRATION);
             this.slot = slot;
         }
 
         void bind(int page, boolean available) {
             this.available = available;
-            String file = pages.get(page).getFileName().toString();
+            Path path = pages.get(page);
+            order = picks == null ? 0 : picks.order(path);
+            boolean full = picks != null && order == 0 && picks.count() == CopperCollage.MAX;
+            // An earlier selection may since have disappeared. Allow it to be deselected.
+            active = picks == null || order > 0 || (available && !full);
+            String file = path.getFileName().toString();
             var description = Component.literal(file);
             if (!available) description.append(" ").append(label("plate.album.unreadable"));
+            if (order > 0) description.append(" ").append(label("collage.order", order));
+            if (full) description.append(" ").append(label("collage.full"));
             setMessage(description);
             setTooltip(Tooltip.create(description));
             // PlateFiles only lists names in copper-YYYYMMDD-HHMMSS[-N].png format.
@@ -158,7 +207,7 @@ final class CopperAlbumScreen extends CopperPrintScreen {
         @Override
         protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float tick) {
             int x = getX(), y = getY();
-            boolean selected = slot == index % CopperSheet.COUNT;
+            boolean selected = picks == null ? slot == index % CopperSheet.COUNT : order > 0;
             g.fill(x, y, x + width, y + height, 0xFF181313);
             g.outline(x, y, width, height, isHoveredOrFocused() ? 0xFFFFFFFF : selected ? 0xFFEFA76F : 0xFF795440);
             if (available) {
@@ -167,6 +216,12 @@ final class CopperAlbumScreen extends CopperPrintScreen {
                 g.blit(image, x + 4, y + 4, x + width - 4, y + height - 16,
                         (float) col / CopperSheet.COLUMNS, (col + 1F) / CopperSheet.COLUMNS,
                         (float) row / CopperSheet.ROWS, (row + 1F) / CopperSheet.ROWS);
+                if (!active) g.fill(x + 4, y + 4, x + width - 4, y + height - 16, 0x88000000);
+            }
+            if (order > 0) {
+                g.fill(x + 3, y + 3, x + 19, y + 18, 0xFF361C11);
+                g.outline(x + 3, y + 3, 16, 15, 0xFFFFB87F);
+                g.centeredText(font, String.valueOf(order), x + 11, y + 6, PAPER);
             }
             g.centeredText(font, fit(summary, width - 6), x + width / 2,
                     available ? y + height - 12 : y + height / 2 - 4, available ? PAPER : ERROR);

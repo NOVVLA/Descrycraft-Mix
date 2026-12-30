@@ -51,6 +51,15 @@ abstract class CopperPrintScreen extends Screen {
         print = texture;
     }
 
+    // Only the active screen creates native resources, and only on the render thread.
+    protected final void upload(int[] pixels, int w, int h) {
+        var texture = new DynamicTexture(() -> "Descrycraft copper print", w, h, false);
+        var raster = texture.getPixels();
+        for (int i = 0; i < pixels.length; i++) raster.setPixel(i % w, i / w, pixels[i]);
+        texture.upload();
+        showPrint(texture);
+    }
+
     @Override
     public Component getNarrationMessage() {
         return title.copy().append(CommonComponents.SPACE).append(detail)
@@ -107,6 +116,10 @@ abstract class CopperPrintScreen extends Screen {
         // Fit whole 8:5 prints in GUI pixels, leaving a fixed header and button area.
         int scale = Math.clamp(Math.min((width - 32) / 8, (height - 80) / 5), 1, 96);
         int w = 8 * scale, h = 5 * scale, x = (width - w) / 2, y = 28 + (height - 80 - h) / 2;
+        extractFrame(g, x, y, w, h);
+    }
+
+    protected final void extractFrame(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         g.fill(x - 6, y - 5, x + w + 6, y + h + 7, 0xB0000000);
         g.fillGradient(x - 5, y - 5, x + w + 5, y + h + 5, 0xFFD69259, 0xFF855035);
         g.outline(x - 4, y - 4, w + 8, h + 8, 0xFF422819);

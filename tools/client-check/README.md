@@ -11,7 +11,9 @@ It adds five synthetic landscapes so even a new album has two sheets. It
 opens the album from settings, closes a pending read, and covers a loading grid with a
 temporary NeoForge screen layer. It reloads the resource packs while viewing thumbnails,
 checks Home and End and then compares a selected
-print with the matching original. Finally it resizes the album and checks that Escape
+print with the matching original. The collage check picks three prints across two
+pages, closes a preview while it loads, resizes the reopened preview, verifies the
+export pixel by pixel and checks that the original album is intact. Finally it checks that Escape
 returns to the original draft. It also opens Mods from the title screen, searches for
 Descrycraft, uses NeoForge's Config button and checks the return path. By default it
 stops before entering any world.

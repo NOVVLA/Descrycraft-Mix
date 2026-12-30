@@ -44,6 +44,7 @@ final class CopperPlateProbe {
     private int[] firstPixels;
     private CopperAlbumScreen covered;
     private CompletableFuture<Void> reload;
+    private CopperCollageProbe collage;
 
     CopperPlateProbe(Minecraft mc) throws IOException {
         minecraft = mc;
@@ -228,9 +229,12 @@ final class CopperPlateProbe {
                 original = texture();
                 require(Arrays.equals(firstPixels, original.getPixels()), "Wrong print from the second thumbnail");
                 System.out.println("CLIENT-CHECK six thumbnails, End, Home and pixel-exact selection passed");
-                minecraft.options.guiScale().set(1);
+                collage = new CopperCollageProbe(minecraft, screen);
             }
             case 22 -> {
+                if (!collage.advance(screen)) return false;
+            }
+            case 23 -> {
                 require(screen.width == 640 && texture() == original && !original.isClosed(), "Resize lost the album");
                 screen.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 27, 0));
                 require(original.isClosed(), "Settings album kept the print alive");
@@ -241,7 +245,7 @@ final class CopperPlateProbe {
                 click(minecraft.gui.screen(), CommonComponents.GUI_DONE);
                 minecraft.options.guiScale().set(2);
             }
-            case 23 -> {
+            case 24 -> {
                 require(screen instanceof TitleScreen && screen.width == 320, "Expected title before world check");
                 System.out.println("CLIENT-CHECK album from settings, resize, Escape and draft retention passed");
                 return true;
@@ -256,7 +260,7 @@ final class CopperPlateProbe {
         return screen.getNarrationMessage().getString().endsWith(SELECT.getString());
     }
 
-    private static List<AbstractWidget> thumbnails(Screen screen) {
+    static List<AbstractWidget> thumbnails(Screen screen) {
         return screen.children().stream().filter(AbstractWidget.class::isInstance)
                 .map(AbstractWidget.class::cast)
                 .filter(w -> w.visible && w.getMessage().getString().startsWith("copper-")).toList();
