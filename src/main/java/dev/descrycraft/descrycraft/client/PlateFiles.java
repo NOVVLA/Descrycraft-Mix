@@ -35,6 +35,7 @@ final class PlateFiles {
             throw new IllegalArgumentException("Incomplete copper print");
         }
         Path folder = Files.createDirectories(game.resolve(FOLDER));
+        requireAlbum(folder);
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         image.setRGB(0, 0, width, height, argb, 0, width);
         // Finish encoding before creating a file. Do not change ImageIO's global cache settings.
@@ -58,12 +59,20 @@ final class PlateFiles {
     static List<Path> list(Path game) throws IOException {
         Path folder = game.resolve(FOLDER);
         if (Files.notExists(folder, LinkOption.NOFOLLOW_LINKS)) return List.of();
-        if (!Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Not an album folder");
+        requireAlbum(folder);
         var order = Comparator.comparing((Path path) -> path.getFileName().toString().substring(0, STAMP_LENGTH))
                 .thenComparingInt(path -> path.getFileName().toString().length())
                 .thenComparing(path -> path.getFileName().toString());
         try (var files = Files.list(folder)) {
             return files.filter(PlateFiles::isPrint).sorted(order.reversed()).toList();
+        }
+    }
+
+    private static void requireAlbum(Path folder) throws IOException {
+        // createDirectories follows a directory link, and a listed folder can also be
+        // replaced between listing a page and opening it. Apply the same rule throughout.
+        if (folder == null || !Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Not an album folder");
         }
     }
 
@@ -82,6 +91,7 @@ final class PlateFiles {
     }
 
     private static int[] decode(Path path, int sample) throws IOException {
+        requireAlbum(path.getParent());
         if (!isPrint(path)) throw new IOException("Missing or invalid copper print");
         byte[] bytes;
         try (var file = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {

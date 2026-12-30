@@ -1,6 +1,7 @@
 package dev.descrycraft.descrycraft.client;
 
 import java.io.IOException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -10,6 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -75,6 +77,40 @@ class PlateFilesTest {
         Files.createFile(folder.resolve("copper-test.png"));
         Files.createFile(folder.resolve(base + ".png.part"));
         assertEquals(List.of(newer, tenth, second, first), PlateFiles.list(game));
+    }
+
+    @Test
+    void linkedAlbumCannotRedirectExportsOrPageReads() throws IOException {
+        Path other = Files.createDirectory(game.resolve("other"));
+        Path existing = PlateFiles.save(other, 384, 240, new int[384 * 240], WHEN);
+        Path folder = game.resolve(PlateFiles.FOLDER);
+        Files.createDirectories(folder.getParent());
+        link(folder, existing.getParent());
+        assertThrows(IOException.class, () -> PlateFiles.list(game));
+        assertThrows(IOException.class, () -> PlateFiles.load(folder.resolve(existing.getFileName())));
+        assertThrows(IOException.class, () -> PlateFiles.save(game, 1, 1, new int[1], WHEN));
+        assertEquals(List.of(existing), PlateFiles.list(other));
+    }
+
+    @Test
+    void aLinkedPrintIsNeitherReadNorOverwritten() throws IOException {
+        Path target = Files.writeString(game.resolve("keep.txt"), "unchanged");
+        Path linked = Files.createDirectories(game.resolve(PlateFiles.FOLDER)).resolve("copper-20261229-235102.png");
+        link(linked, target);
+        assertEquals(List.of(), PlateFiles.list(game));
+        assertThrows(IOException.class, () -> PlateFiles.load(linked));
+        var exported = PlateFiles.save(game, 1, 1, new int[1], WHEN);
+        assertEquals("copper-20261229-235102-1.png", exported.getFileName().toString());
+        assertEquals("unchanged", Files.readString(target));
+        assertTrue(Files.isSymbolicLink(linked));
+    }
+
+    private static void link(Path file, Path target) throws IOException {
+        try {
+            Files.createSymbolicLink(file, target);
+        } catch (FileSystemException | UnsupportedOperationException unsupported) {
+            Assumptions.abort("Symbolic links unavailable on this system");
+        }
     }
 
     @Test
