@@ -120,6 +120,9 @@ final class PhotoPrint {
                 silhouette(subject);
                 return;
             }
+            // Client-side copies have no spawn packet. In 26.3 even an empty equipment
+            // slot needs a nonzero ID while extracting a model for the copper print.
+            if (copper) mob.setId(-1);
             mob.setPos(mc.player.position());
             mob.setBaby(subject.baby());
             mob.setXRot(subject.pitch());

@@ -54,12 +54,13 @@ final class CopperItemProbe {
                 WorldPresets::createTestWorldDimensions, parent);
     }
 
-    boolean advance() {
+    boolean advance() throws IOException {
         switch (step) {
             case 0 -> {
                 if (mc.player == null || mc.gameMode == null || mc.gui.screen() != null) return false;
                 var server = mc.getSingleplayerServer();
                 require(server != null && !server.isPublished(), "Expected a local-only world");
+                CopperPrintProbe.run(mc);
                 var playerId = mc.player.getUUID();
                 delivered = CompletableFuture.runAsync(() -> {
                     var player = server.getPlayerList().getPlayer(playerId);
