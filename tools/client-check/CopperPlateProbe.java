@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
@@ -36,30 +37,52 @@ final class CopperPlateProbe {
     private static final Component SELECT = Component.translatable("camera.descrycraft.plate.album.select");
     private final Minecraft minecraft;
     private final Path folder;
-    private final Set<Path> existing;
+    private final Set<Path> existing = new HashSet<>();
     private int step;
     private NativeImage original;
     private int[] pixels;
     private int[] firstPixels;
     private CopperAlbumScreen covered;
+    private CompletableFuture<Void> reload;
 
     CopperPlateProbe(Minecraft mc) throws IOException {
         minecraft = mc;
         folder = mc.gameDirectory.toPath().resolve(PlateFiles.FOLDER);
+        CameraScreen.inspect(Plate.NEW);
+        if (Files.notExists(folder)) {
+            step = -1;
+            click(minecraft.gui.screen(), ALBUM);
+        } else {
+            preparePrints();
+        }
+    }
+
+    private void preparePrints() throws IOException {
         // Six thumbnails plus at least one more page, even in a clean check directory.
         var now = LocalDateTime.now();
         for (int i = 2; i <= 6; i++) {
             try (var texture = PhotoPrint.develop(plate(landscape(i)).exposure(), true)) {
-                PlateFiles.save(mc.gameDirectory.toPath(), PlateFiles.WIDTH, PlateFiles.HEIGHT,
+                PlateFiles.save(minecraft.gameDirectory.toPath(), PlateFiles.WIDTH, PlateFiles.HEIGHT,
                         texture.getPixels().getPixels(), now.minusSeconds(i));
             }
         }
-        existing = prints();
-        CameraScreen.inspect(Plate.NEW);
+        existing.addAll(prints());
     }
 
     boolean advance(Screen screen) throws IOException {
         switch (step) {
+            case -1 -> {
+                require(screen instanceof CopperAlbumScreen, "Missing empty album");
+                String empty = Component.translatable("camera.descrycraft.plate.album.empty").getString();
+                if (!screen.getNarrationMessage().getString().endsWith(empty)) return false;
+                require(!widget(screen, PREVIOUS).active && !widget(screen, GRID).active && !widget(screen, NEXT).active,
+                        "Empty album allowed navigation");
+                require(Files.notExists(folder), "Opening the album alone created a directory");
+                capture(minecraft, "album-empty.png");
+                click(screen, CommonComponents.GUI_BACK);
+                System.out.println("CLIENT-CHECK fresh empty album and read-only access passed");
+                preparePrints();
+            }
             case 0 -> {
                 require(screen instanceof CopperPlateScreen && !widget(screen, SAVE).active, "Blank plate is exportable");
                 capture(minecraft, "plate-blank.png");
@@ -174,6 +197,16 @@ final class CopperPlateProbe {
                 capture(minecraft, "album-thumbnails.png");
             }
             case 18 -> {
+                if (reload == null) {
+                    reload = minecraft.reloadResourcePacks();
+                    return false;
+                }
+                if (!reload.isDone()) return false;
+                reload.join();
+                require(screen == covered && sheetReady(screen) && thumbnails(screen).size() == 6,
+                        "Resource reload lost the open album");
+                require(texture() == original && !original.isClosed(), "Resource reload lost the contact sheet");
+                System.out.println("CLIENT-CHECK resource reload with open album passed");
                 require(screen.keyPressed(new KeyEvent(InputConstants.KEY_END, 0, 0)), "End did not jump to last sheet");
                 require(original.isClosed(), "Previous sheet was retained");
             }

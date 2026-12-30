@@ -6,9 +6,11 @@ uses the vanilla Options shortcut and the NeoForge config factory, switches GUI 
 keyboard navigation, and checks rollback and persistence. It then opens the copper plate viewer
 with a synthetic landscape, checks its texture lifetime, compares two exported PNGs with
 the displayed pixels, and reopens them through the local album using the keyboard and
-mouse wheel. It adds five synthetic landscapes so even a new album has two sheets. It
+mouse wheel. On a fresh profile, it checks the empty album before creating any prints.
+It adds five synthetic landscapes so even a new album has two sheets. It
 opens the album from settings, closes a pending read, and covers a loading grid with a
-temporary NeoForge screen layer. It checks Home and End and then compares a selected
+temporary NeoForge screen layer. It reloads the resource packs while viewing thumbnails,
+checks Home and End and then compares a selected
 print with the matching original. Finally it resizes the album and checks that Escape
 returns to the original draft. It also opens Mods from the title screen, searches for
 Descrycraft, uses NeoForge's Config button and checks the return path. By default it
