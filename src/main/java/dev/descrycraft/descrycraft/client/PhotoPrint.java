@@ -29,11 +29,13 @@ final class PhotoPrint {
     private final int w, h;
     private final int[] rgb;
     private final float[] depth;
+    private int[] layerRgb;
+    private float[] layerDepth;
     private final Map<Identifier, NativeImage> skins = new HashMap<>();
 
     private PhotoPrint(boolean copper) {
         this.copper = copper;
-        w = copper ? 384 : 640;
+        w = copper ? PlateFiles.WIDTH : 640;
         h = w * 5 / 8;
         rgb = new int[w * h];
         depth = new float[w * h];
@@ -149,9 +151,18 @@ final class PhotoPrint {
             pose.translate(0, -1.501F, 0);
             var basis = Photograph.Basis.of(subject.facing());
             NativeImage pixels = skin;
-            // Depth is shared in a single frame. Each plate exposure has its own subject depth.
-            float[] z = copper ? depth.clone() : depth;
-            int[] dest = copper ? rgb.clone() : rgb;
+            // Keep one scratch pair for the whole copper print. Reset depth for each layer,
+            // including after a failed model. A pixel is blended only where triangle() has
+            // written both its colour and a closer depth, so stale colours are never sampled.
+            if (copper) {
+                if (layerDepth == null) {
+                    layerDepth = new float[depth.length];
+                    layerRgb = new int[rgb.length];
+                }
+                System.arraycopy(depth, 0, layerDepth, 0, depth.length);
+            }
+            float[] z = copper ? layerDepth : depth;
+            int[] dest = copper ? layerRgb : rgb;
             model.root().visit(pose, (part, name, number, cube) -> {
                 var node = model.root();
                 if (!node.visible) return;
