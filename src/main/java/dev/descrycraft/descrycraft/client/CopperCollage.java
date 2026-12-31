@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.function.IntBinaryOperator;
 import java.util.stream.IntStream;
 
 /** A flattened local keepsake. Every panel shows the full print in pick order. */
@@ -16,11 +18,15 @@ record CopperCollage(int width, int height, int[] pixels) {
 
     static final class Selection {
         private final List<Path> files = new ArrayList<>(MAX);
+        private CopperFrame frame = CopperFrame.COPPER;
 
         int count() { return files.size(); }
         int order(Path file) { return files.indexOf(file) + 1; }
         boolean ready() { return count() >= MIN; }
         List<Path> snapshot() { return List.copyOf(files); }
+        CopperFrame frame() { return frame; }
+        void nextFrame() { frame = frame.next(); }
+        void swap(int first, int second) { Collections.swap(files, first, second); }
         void clear() { files.clear(); }
 
         void toggle(Path file) {
@@ -30,6 +36,40 @@ record CopperCollage(int width, int height, int[] pixels) {
 
     record Panel(int x, int y, int width) {
         int height() { return width * 5 / 8; }
+
+        // Invert mount's nearest-neighbour sampling. This is the first output
+        // column/row that belongs to source pixel i, including exact half-pixel ties.
+        private static int boundary(int i, int source, int output) {
+            return (2 * i * output + source - 1) / (2 * source);
+        }
+
+        int left(int i) { return x + boundary(i, W, width); }
+        int top(int j) { return y + boundary(j, H, height()); }
+    }
+
+    @FunctionalInterface
+    interface PixelWriter {
+        void put(int x, int y, int color);
+    }
+
+    /** All layouts display prints at native size or larger. Exchange matching source
+     * pixels in place, including their repeated samples in a larger feature panel. */
+    static void swap(Panel a, Panel b, IntBinaryOperator read, PixelWriter write) {
+        if (a.equals(b)) return;
+        for (int j = 0; j < H; j++) {
+            int y1 = a.top(j), y2 = b.top(j);
+            int end1 = a.top(j + 1), end2 = b.top(j + 1);
+            for (int i = 0; i < W; i++) {
+                int x1 = a.left(i), x2 = b.left(i);
+                int first = read.applyAsInt(x1, y1), second = read.applyAsInt(x2, y2);
+                for (int y = y1; y < end1; y++) {
+                    for (int x = x1; x < a.left(i + 1); x++) write.put(x, y, second);
+                }
+                for (int y = y2; y < end2; y++) {
+                    for (int x = x2; x < b.left(i + 1); x++) write.put(x, y, first);
+                }
+            }
+        }
     }
 
     static List<Panel> layout(int size) {
@@ -70,11 +110,15 @@ record CopperCollage(int width, int height, int[] pixels) {
     }
 
     static CopperCollage compose(List<Path> prints) throws IOException {
+        return compose(prints, CopperFrame.COPPER);
+    }
+
+    static CopperCollage compose(List<Path> prints, CopperFrame frame) throws IOException {
         var panels = layout(prints.size());
         var size = size(panels);
         int width = size.width(), height = size.height();
         var result = new CopperCollage(width, height, new int[width * height]);
-        CopperFrame.COPPER.paint(result::fill, width, height, panels);
+        frame.paint(result::fill, width, height, panels);
         for (int i = 0; i < prints.size(); i++) {
             result.mount(panels.get(i), PlateFiles.load(prints.get(i)));
         }

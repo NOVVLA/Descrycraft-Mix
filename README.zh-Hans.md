@@ -1,6 +1,6 @@
 # Descrycraft Mix 飞行速查卡
 
-Minecraft Java 26.3 · NeoForge · Mix 1.1.10-dev
+Minecraft Java 26.3 · NeoForge · Mix 1.1.11-dev
 
 **第一次飞：** 主手拿侦查无人机，副手拿铜电池，潜行右键装电。右键方块放出，按 **V** 接入。空格先升高一点，再用 **W** 往前飞。
 

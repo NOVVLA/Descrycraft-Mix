@@ -39,6 +39,60 @@ class CopperCollageTest {
     }
 
     @Test
+    void pickerRemembersReorderedFilesAndFrameWithoutChangingSnapshots() {
+        var picks = new CopperCollage.Selection();
+        var files = List.of(Path.of("a.png"), Path.of("b.png"), Path.of("c.png"));
+        files.forEach(picks::toggle);
+        var initial = picks.snapshot();
+        assertSame(CopperFrame.COPPER, picks.frame());
+        picks.nextFrame();
+        picks.swap(0, 2);
+        assertEquals(files.reversed(), picks.snapshot());
+        assertEquals(files, initial);
+        assertEquals(3, picks.order(files.getFirst()));
+        picks.toggle(files.get(1));
+        assertEquals(2, picks.order(files.getFirst()));
+        assertSame(CopperFrame.MOSS, picks.frame());
+        assertSame(CopperFrame.COPPER, new CopperCollage.Selection().frame());
+    }
+
+    @Test
+    void everyPairSwapsLosslesslyInPlaceIncludingLargePanels(@TempDir Path game) throws IOException {
+        var photos = new ArrayList<Path>();
+        for (int i = 0; i < 6; i++) {
+            int seed = i * 21121387;
+            int[] print = IntStream.range(0, 384 * 240).map(n -> seed + n * 178673).toArray();
+            photos.add(PlateFiles.save(game, 384, 240, print, WHEN));
+        }
+        for (int count = 2; count <= 6; count++) {
+            var picks = new CopperCollage.Selection();
+            photos.subList(0, count).forEach(picks::toggle);
+            picks.nextFrame();
+            picks.nextFrame();
+            var preview = CopperCollage.compose(picks.snapshot(), picks.frame());
+            int[] initial = preview.pixels().clone();
+            var panels = CopperCollage.layout(count);
+            for (var panel : panels) {
+                assertTrue(panel.width() >= PlateFiles.WIDTH && panel.height() >= PlateFiles.HEIGHT);
+            }
+            for (int first = 0; first < count; first++) {
+                for (int second = first + 1; second < count; second++) {
+                    for (int pass = 0; pass < 2; pass++) {
+                        CopperCollage.swap(panels.get(first), panels.get(second),
+                                (x, y) -> preview.pixels()[x + y * preview.width()],
+                                (x, y, color) -> preview.pixels()[x + y * preview.width()] = color);
+                        picks.swap(first, second);
+                        int[] expected = pass == 0
+                                ? CopperCollage.compose(picks.snapshot(), picks.frame()).pixels() : initial;
+                        assertArrayEquals(expected, preview.pixels(),
+                                "Layout " + count + ", panels " + first + " and " + second + ", pass " + pass);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void everyLayoutKeepsWholeImagesInPickOrderWithoutOverlap(@TempDir Path game) throws IOException {
         var files = new ArrayList<Path>();
         for (int i = 0; i < 6; i++) {
