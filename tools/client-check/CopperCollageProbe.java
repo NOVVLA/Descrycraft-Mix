@@ -11,6 +11,7 @@ import java.util.List;
 import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.InputQuirks;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -25,6 +26,8 @@ final class CopperCollageProbe {
     private static final Component CLEAR = Component.translatable("camera.descrycraft.collage.clear");
     private static final Component NEXT = Component.translatable("camera.descrycraft.plate.album.next");
     private static final Component SAVE = Component.translatable("camera.descrycraft.plate.save");
+    private static final Component UNDO = Component.translatable("camera.descrycraft.collage.undo");
+    private static final Component REDO = Component.translatable("camera.descrycraft.collage.redo");
     private final Minecraft mc;
     private final Screen album;
     private final Path game;
@@ -239,6 +242,7 @@ final class CopperCollageProbe {
         Component saved = Component.translatable("camera.descrycraft.plate.saved");
         switch (reorderStep) {
             case 0 -> {
+                require(!widget(screen, UNDO).active && !widget(screen, REDO).active, "History started nonempty");
                 click(screen, first);
                 require(!widget(screen, SAVE).active && !widget(screen, frameLabel()).active, "Unfinished edit is saveable");
                 click(screen, cancel);
@@ -279,10 +283,15 @@ final class CopperCollageProbe {
                 image = preview.print.getPixels();
                 require(widget(screen, frameLabel()).active && Arrays.equals(image.getPixels(), swapped),
                         "Reopening lost the selected frame or order");
-                click(screen, SAVE);
-                require(!widget(screen, first).active, "Can swap during save");
+                checkHistory(screen, first, cancel);
+                capture(mc, "collage-redo.png");
             }
             case 6 -> {
+                click(screen, SAVE);
+                require(!widget(screen, first).active, "Can swap during save");
+                require(!widget(screen, UNDO).active && !widget(screen, REDO).active, "History active during save");
+            }
+            case 7 -> {
                 if (!screen.getNarrationMessage().getString().endsWith(".png")) return false;
                 var added = collages().stream().filter(path -> !before.contains(path)).toList();
                 require(added.size() == 1, "Expected one reordered export");
@@ -298,9 +307,16 @@ final class CopperCollageProbe {
                 click(screen, target);
                 require(widget(screen, SAVE).active && Arrays.equals(image.getPixels(), expected.pixels()),
                         "Mouse swap after saving did not restore original pixels");
+                click(screen, UNDO);
+                require(widget(screen, REDO).active && Arrays.equals(image.getPixels(), swapped),
+                        "Post-save undo did not restore the previous arrangement");
+                click(screen, first);
+                click(screen, target);
+                require(!widget(screen, REDO).active && Arrays.equals(image.getPixels(), expected.pixels()),
+                        "A new swap did not discard redo");
                 mc.options.guiScale().set(1);
             }
-            case 7 -> {
+            case 8 -> {
                 require(screen.width == 640 && widget(screen, SAVE).active, "Restored print lost on resize");
                 System.out.println("CLIENT-CHECK mouse and keyboard swaps, resize, cancel, picker order, retained frame and PNG passed "
                         + rearranged.getFileName());
@@ -310,6 +326,29 @@ final class CopperCollageProbe {
         }
         reorderStep++;
         return false;
+    }
+
+    private void checkHistory(Screen screen, Component first, Component cancel) {
+        int edit = InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER;
+        var undo = new KeyEvent(InputConstants.KEY_Z, 0, edit);
+        var redo = new KeyEvent(InputConstants.KEY_Y, 0, edit);
+        var shifted = new KeyEvent(InputConstants.KEY_Z, 0, edit | InputConstants.MOD_SHIFT);
+        require(widget(screen, UNDO).active && !widget(screen, REDO).active, "Lost history after returning to picker");
+        click(screen, first);
+        require(!widget(screen, UNDO).active && !screen.keyPressed(undo), "Undo interrupted an unfinished swap");
+        click(screen, cancel);
+        click(screen, UNDO);
+        require(!widget(screen, UNDO).active && widget(screen, REDO).active
+                && Arrays.equals(image.getPixels(), expected.pixels()), "Mouse undo did not restore original");
+        click(screen, REDO);
+        require(Arrays.equals(image.getPixels(), swapped), "Mouse redo failed");
+        for (var replay : List.of(redo, shifted)) {
+            require(screen.keyPressed(undo) && Arrays.equals(image.getPixels(), expected.pixels()), "Shortcut undo failed");
+            require(screen.keyPressed(replay) && Arrays.equals(image.getPixels(), swapped), "Shortcut redo failed");
+        }
+        require(((CopperCollageScreen) screen).print.getPixels() == image && widget(screen, frameLabel()).active,
+                "History changed the preview texture or frame");
+        System.out.println("CLIENT-CHECK undo/redo buttons, keyboard shortcuts, retained history and unchanged frame passed");
     }
 
     private Component frameLabel() {

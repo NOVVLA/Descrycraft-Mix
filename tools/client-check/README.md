@@ -23,8 +23,11 @@ print with the matching original. The collage check fills all six slots, checks 
 next page blocks a seventh pick, clears the selection, then picks three prints across two
 pages and closes a preview while it loads. It cycles through four borders on one texture,
 selects the large panel, resizes to 320×240 and swaps it with a smaller panel using
-Tab and Enter. It checks the new pick numbers and retained frame after returning to
-the picker. It saves the reordered print, cancels a selection, swaps back with the
+Tab and Enter. It checks the new pick numbers, retained frame and swap history after
+returning to the picker. It exercises Undo and Redo by mouse and with the platform
+edit modifier plus Z, Y and Shift+Z. It verifies that a partial selection and an
+active export prevent replay, and that making a new swap discards a redo.
+It saves the reordered print, cancels a selection, swaps back with the
 mouse and saves two more styles. The test checks editing locks, all three PNGs
 pixel by pixel, and retention of earlier files and the originals. It reopens the saved
 collage through My collages, compares every pixel, changes GUI scale, turns pages and

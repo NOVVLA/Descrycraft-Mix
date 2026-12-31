@@ -46,7 +46,10 @@ class PackagedClientTest {
     void clientEntryPointsAndBothLocalesMatchTheTestedOutput() throws IOException {
         try (var jar = new ZipFile(ARTIFACT.toFile())) {
             for (String type : List.of("OptionsEntry", "AlbumShortcut", "DescrycraftConfigScreen", "CopperPlateScreen",
-                    "CopperAlbumScreen", "CopperCollageScreen", "CopperFrame", "CopperDetailScreen", "PlateFiles")) {
+                    "CopperAlbumScreen", "CopperAlbumScreen$Thumbnail", "CopperCollageScreen",
+                    "CopperCollageScreen$PanelButton", "CopperCollage", "CopperCollage$Panel",
+                    "CopperCollage$Selection", "CopperCollage$Swap", "CopperFrame", "CopperDetailScreen",
+                    "CopperPrintScreen", "CopperExportScreen", "CopperSheet", "CopperZoom", "PlateFiles")) {
                 assertMatchesBuild(jar, "dev/descrycraft/descrycraft/client/" + type + ".class");
             }
             for (String locale : List.of("en_us", "zh_cn")) {
