@@ -44,6 +44,7 @@ final class CopperCollageProbe {
     private Path rearranged;
     private int[] swapped;
     private int reorderStep;
+    private CopperLayoutProbe layouts;
     private int step;
 
     CopperCollageProbe(Minecraft mc, Screen album) throws IOException {
@@ -221,8 +222,9 @@ final class CopperCollageProbe {
                 require(image.isClosed() && mc.gui.screen() == album, "Gallery did not close cleanly");
                 require(originals.equals(PlateFiles.list(game)), "Gallery modified the original prints");
                 System.out.println("CLIENT-CHECK saved gallery pixels, resize, turn, wheel, early close and return passed");
-                return true;
+                layouts = new CopperLayoutProbe(mc, album, originals);
             }
+            case 20 -> { return layouts.advance(screen); }
             default -> throw new AssertionError("Unexpected collage step");
         }
         step++;

@@ -31,7 +31,12 @@ It saves the reordered print, cancels a selection, swaps back with the
 mouse and saves two more styles. The test checks editing locks, all three PNGs
 pixel by pixel, and retention of earlier files and the originals. It reopens the saved
 collage through My collages, compares every pixel, changes GUI scale, turns pages and
-returns to the original print. For a single print and a saved collage it opens Zoom,
+returns to the original print. It then builds layouts with two through six prints.
+At both 320×240 and 640×480 it clicks every distinct pair of panels, compares the
+whole preview against a fresh composition, and verifies that Undo restores each
+pixel. Adding another photo must invalidate the previous redo history. The ten
+screenshots use the pattern `layout-<count>-<width>.png`.
+For a single print and a saved collage it opens Zoom,
 checks wheel, drag and keyboard controls, and makes sure that leaving the detail view
 does not release the underlying texture. Finally it checks that Escape
 returns to the original draft. It also opens Mods from the title screen, searches for
