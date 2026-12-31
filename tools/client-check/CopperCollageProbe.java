@@ -1,5 +1,6 @@
 package dev.descrycraft.descrycraft.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -7,8 +8,10 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
@@ -35,6 +38,9 @@ final class CopperCollageProbe {
     private Path firstVariant;
     private byte[] firstBytes;
     private Path newest;
+    private Path rearranged;
+    private int[] swapped;
+    private int reorderStep;
     private int step;
 
     CopperCollageProbe(Minecraft mc, Screen album) throws IOException {
@@ -124,13 +130,14 @@ final class CopperCollageProbe {
                 capture(mc, "collage-wide.png");
             }
             case 9 -> {
+                if (!reorder(screen)) return false;
                 click(screen, SAVE);
                 require(!widget(screen, Component.translatable("camera.descrycraft.plate.saving")).active
                         && !widget(screen, frameLabel()).active, "Can edit or repeat an export in progress");
             }
             case 10 -> {
                 if (!screen.getNarrationMessage().getString().endsWith(".png")) return false;
-                var added = collages().stream().filter(path -> !before.contains(path)).toList();
+                var added = collages().stream().filter(path -> !before.contains(path) && !path.equals(rearranged)).toList();
                 require(added.size() == (firstVariant == null ? 1 : 2), "An export must create one new PNG");
                 newest = added.stream().filter(path -> !path.equals(firstVariant)).findFirst().orElseThrow();
                 exported = image.getPixels();
@@ -149,6 +156,7 @@ final class CopperCollageProbe {
                     return false;
                 }
                 require(Arrays.equals(firstBytes, Files.readAllBytes(firstVariant)), "Second style replaced the first");
+                require(Arrays.equals(PlateFiles.loadCollage(rearranged).pixels(), swapped), "Swapped export changed");
                 System.out.println("CLIENT-CHECK four frames on the same texture and two independent PNGs passed");
                 require(originals.equals(PlateFiles.list(game)), "Collage replaced an album entry");
                 click(screen, CommonComponents.GUI_BACK);
@@ -222,6 +230,86 @@ final class CopperCollageProbe {
         try (var files = Files.list(game.resolve(PlateFiles.FOLDER))) {
             return files.filter(path -> path.getFileName().toString().startsWith("collage-")).toList();
         }
+    }
+
+    private boolean reorder(Screen screen) throws IOException {
+        Component first = Component.translatable("camera.descrycraft.collage.panel", 1, 3);
+        Component cancel = Component.translatable("camera.descrycraft.collage.cancel", 1);
+        Component target = Component.translatable("camera.descrycraft.collage.target", 1, 3);
+        Component saved = Component.translatable("camera.descrycraft.plate.saved");
+        switch (reorderStep) {
+            case 0 -> {
+                click(screen, first);
+                require(!widget(screen, SAVE).active && !widget(screen, frameLabel()).active, "Unfinished edit is saveable");
+                click(screen, cancel);
+                require(widget(screen, SAVE).active && Arrays.equals(image.getPixels(), expected.pixels()), "Cancel changed the print");
+                click(screen, first);
+                mc.options.guiScale().set(2);
+            }
+            case 1 -> {
+                require(screen.width == 320 && widget(screen, cancel).active && !widget(screen, SAVE).active,
+                        "Lost first panel during resize");
+                capture(mc, "collage-swap.png");
+            }
+            case 2 -> {
+                var button = widget(screen, target);
+                mc.setLastInputType(InputType.KEYBOARD_TAB);
+                for (int tab = 0; tab < 8 && screen.getFocused() != button; tab++) {
+                    screen.keyPressed(new KeyEvent(InputConstants.KEY_TAB, '\t', 0));
+                }
+                require(screen.getFocused() == button, "Cannot tab to the small panel");
+                screen.keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 13, 0));
+                swapped = CopperCollage.compose(List.of(originals.get(6), originals.get(0), originals.get(1)), frame).pixels();
+                require(!Arrays.equals(swapped, expected.pixels()), "Swap fixtures must be visibly different");
+                require(((CopperCollageScreen) screen).print.getPixels() == image
+                        && Arrays.equals(image.getPixels(), swapped), "Keyboard swap changed the texture or pixels");
+            }
+            case 3 -> capture(mc, "collage-swapped.png");
+            case 4 -> {
+                click(screen, CommonComponents.GUI_BACK);
+                var picker = mc.gui.screen();
+                require(image.isClosed() && thumbnails(picker).getFirst().getMessage().getString()
+                        .endsWith(Component.translatable("camera.descrycraft.collage.order", 1).getString()),
+                        "Page two did not show the new position");
+                click(picker, PREVIEW);
+            }
+            case 5 -> {
+                var preview = (CopperCollageScreen) screen;
+                if (preview.print == null) return false;
+                image = preview.print.getPixels();
+                require(widget(screen, frameLabel()).active && Arrays.equals(image.getPixels(), swapped),
+                        "Reopening lost the selected frame or order");
+                click(screen, SAVE);
+                require(!widget(screen, first).active, "Can swap during save");
+            }
+            case 6 -> {
+                if (!screen.getNarrationMessage().getString().endsWith(".png")) return false;
+                var added = collages().stream().filter(path -> !before.contains(path)).toList();
+                require(added.size() == 1, "Expected one reordered export");
+                rearranged = added.getFirst();
+                try (var decoded = NativeImage.read(Files.readAllBytes(rearranged))) {
+                    require(Arrays.equals(swapped, decoded.getPixels()), "Wrong order or GUI marks in reordered PNG");
+                }
+                click(screen, first);
+                click(screen, cancel);
+                require(!widget(screen, saved).active && screen.getNarrationMessage().getString()
+                        .endsWith(rearranged.getFileName().toString()), "Cancel lost save confirmation");
+                click(screen, first);
+                click(screen, target);
+                require(widget(screen, SAVE).active && Arrays.equals(image.getPixels(), expected.pixels()),
+                        "Mouse swap after saving did not restore original pixels");
+                mc.options.guiScale().set(1);
+            }
+            case 7 -> {
+                require(screen.width == 640 && widget(screen, SAVE).active, "Restored print lost on resize");
+                System.out.println("CLIENT-CHECK mouse and keyboard swaps, resize, cancel, picker order, retained frame and PNG passed "
+                        + rearranged.getFileName());
+                return true;
+            }
+            default -> throw new AssertionError("Unexpected reorder step");
+        }
+        reorderStep++;
+        return false;
     }
 
     private Component frameLabel() {

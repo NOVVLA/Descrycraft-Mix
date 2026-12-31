@@ -20,7 +20,7 @@ abstract class CopperExportScreen extends CopperPrintScreen {
 
     private static final SystemToast.SystemToastId RESULT = new SystemToast.SystemToastId();
     private final Encoder encoder;
-    private Button save;
+    protected Button save;
     protected boolean saving;
     private boolean saved;
 

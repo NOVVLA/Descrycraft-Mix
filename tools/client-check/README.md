@@ -22,9 +22,11 @@ checks Home and End and then compares a selected
 print with the matching original. The collage check fills all six slots, checks that the
 next page blocks a seventh pick, clears the selection, then picks three prints across two
 pages and closes a preview while it loads. It cycles through four borders on one texture,
-resizes the reopened preview, checks that saving locks the frame selector, and compares
-two different exports pixel by pixel. The first file and the original album must be
-unchanged after the second export. It reopens the saved
+selects the large panel, resizes to 320×240 and swaps it with a smaller panel using
+Tab and Enter. It checks the new pick numbers and retained frame after returning to
+the picker. It saves the reordered print, cancels a selection, swaps back with the
+mouse and saves two more styles. The test checks editing locks, all three PNGs
+pixel by pixel, and retention of earlier files and the originals. It reopens the saved
 collage through My collages, compares every pixel, changes GUI scale, turns pages and
 returns to the original print. For a single print and a saved collage it opens Zoom,
 checks wheel, drag and keyboard controls, and makes sure that leaving the detail view

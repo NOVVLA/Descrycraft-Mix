@@ -131,12 +131,20 @@ abstract class CopperPrintScreen extends Screen {
         extractFrame(g, x, y, w, h);
     }
 
-    protected final void extractCollage(GuiGraphicsExtractor g) {
+    protected record Area(int x, int y, int width, int height) {}
+
+    /** Share one rounded rectangle between the displayed image and its interactive panels. */
+    protected final Area collageArea() {
         var pixels = print.getPixels();
         double scale = Math.min((width - 32.0) / pixels.getWidth(), (height - 80.0) / pixels.getHeight());
         int w = (int) Math.round(pixels.getWidth() * scale);
         int h = (int) Math.round(pixels.getHeight() * scale);
-        extractFrame(g, (width - w) / 2, 28 + (height - 80 - h) / 2, w, h);
+        return new Area((width - w) / 2, 28 + (height - 80 - h) / 2, w, h);
+    }
+
+    protected final void extractCollage(GuiGraphicsExtractor g) {
+        var area = collageArea();
+        extractFrame(g, area.x, area.y, area.width, area.height);
     }
 
     protected final void extractFrame(GuiGraphicsExtractor g, int x, int y, int w, int h) {

@@ -162,7 +162,7 @@ final class CopperAlbumScreen extends CopperPrintScreen {
             picker.index = index;
             minecraft.gui.pushScreenLayer(picker);
         } else if (picks.ready()) {
-            minecraft.gui.pushScreenLayer(new CopperCollageScreen(picks.snapshot(), pause));
+            minecraft.gui.pushScreenLayer(new CopperCollageScreen(picks, pause, this::updateButtons));
         }
     }
 
