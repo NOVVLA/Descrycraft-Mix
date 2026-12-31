@@ -1,5 +1,6 @@
 package dev.descrycraft.descrycraft.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -10,6 +11,7 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
@@ -25,6 +27,8 @@ final class CopperCollageScreen extends CopperExportScreen {
     private Component previousCaption;
     private int previousColor;
     private Button changeFrame;
+    private Button undo;
+    private Button redo;
     private boolean started;
     private boolean closed;
 
@@ -45,7 +49,18 @@ final class CopperCollageScreen extends CopperExportScreen {
     }
 
     @Override
+    protected int headerRadius() {
+        return 49;
+    }
+
+    @Override
     protected void init() {
+        undo = addRenderableWidget(Button.builder(label("collage.undo"), b -> replay(false))
+                .bounds(width / 2 - headerRadius(), 2, 47, 16).build());
+        redo = addRenderableWidget(Button.builder(label("collage.redo"), b -> replay(true))
+                .bounds(width / 2 + 2, 2, 47, 16).build());
+        undo.setTooltip(Tooltip.create(label("collage.undo.tip")));
+        redo.setTooltip(Tooltip.create(label("collage.redo.tip")));
         addSaveButton(3);
         changeFrame = action(1, label("frame." + picks.frame().key), b -> nextFrame());
         changeFrame.setTooltip(Tooltip.create(label("frame.tip")));
@@ -85,6 +100,8 @@ final class CopperCollageScreen extends CopperExportScreen {
         super.updateButtons();
         if (selected >= 0) save.active = false;
         changeFrame.active = print != null && !saving && selected < 0;
+        undo.active = changeFrame.active && picks.canUndo();
+        redo.active = changeFrame.active && picks.canRedo();
         changeFrame.setMessage(label("frame." + picks.frame().key));
         for (var button : buttons) button.refresh();
     }
@@ -127,18 +144,39 @@ final class CopperCollageScreen extends CopperExportScreen {
             caption = previousCaption;
             captionColor = previousColor;
         } else {
-            var pixels = print.getPixels();
-            CopperCollage.swap(panels.get(selected), panels.get(slot), pixels::getPixel, pixels::setPixel);
-            print.upload();
-            picks.swap(selected, slot);
-            refreshPicker.run();
-            caption = label("collage.swapped", selected + 1, slot + 1);
+            int first = selected;
             selected = -1;
-            previewChanged();
+            picks.swap(first, slot);
+            exchange(first, slot, "collage.swapped");
             return;
         }
         updateButtons();
         triggerImmediateNarration(true);
+    }
+
+    private void exchange(int first, int second, String message) {
+        var pixels = print.getPixels();
+        CopperCollage.swap(panels.get(first), panels.get(second), pixels::getPixel, pixels::setPixel);
+        print.upload();
+        refreshPicker.run();
+        caption = label(message, first + 1, second + 1);
+        previewChanged();
+    }
+
+    private boolean replay(boolean forward) {
+        if (!(forward ? redo : undo).active) return false;
+        var move = forward ? picks.redo() : picks.undo();
+        exchange(move.first(), move.second(), forward ? "collage.redone" : "collage.undone");
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (event.hasControlDownWithQuirk() && !event.hasAltDown()) {
+            if (event.key() == InputConstants.KEY_Z) return replay(event.hasShiftDown());
+            if (event.key() == InputConstants.KEY_Y && !event.hasShiftDown()) return replay(true);
+        }
+        return super.keyPressed(event);
     }
 
     /** Overlays are GUI-only. The PNG contains just the photos and their frame. */
