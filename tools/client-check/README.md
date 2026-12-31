@@ -66,3 +66,27 @@ Look for `CLIENT-CHECK PASSED` and a successful build. Closing the game early fa
 Screenshots and test preferences are under `build/client-check/game/`. Prints are in its
 `screenshots/descrycraft/` directory. The test writes to its own generated options and client
 configuration. The `run/` directory and the regular mod jar do not include the probe.
+
+## Offline delivery check
+
+If you have a complete development delivery ZIP, use Python 3.11 or newer to
+check its contents without extracting them or starting the game. From the
+repository root, supply the SHA-256 of the ZIP obtained independently and the
+paths of any separate downloads you want to compare.
+
+```sh
+python3 tools/client-check/verify_delivery.py Descrycraft-1.1.11-dev-delivery.zip \
+  --sha256 EXPECTED_DELIVERY_SHA256 \
+  --jar Descrycraft-1.1.11-dev.jar \
+  --source Descrycraft-1.1.11-dev-source.zip \
+  --patch Descrycraft-1.1.11-dev.patch
+```
+
+Omit any of the last three flags if you only have the complete ZIP. Without
+`--sha256`, the check covers internal consistency only. A matching manifest
+alone cannot establish where a download came from. The checker compares the
+source ZIP's commit with the check log and Git bundle header, inspects the
+base patch version, and compares NeoForge metadata and language resources to
+the source. It does not apply patches, import Git objects or compile the JAR.
+To test the checker with temporary fixtures, run
+`python3 -B tools/client-check/test_verify_delivery.py`.
