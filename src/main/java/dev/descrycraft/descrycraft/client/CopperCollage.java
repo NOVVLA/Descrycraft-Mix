@@ -2,6 +2,7 @@ package dev.descrycraft.descrycraft.client;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -16,9 +17,15 @@ record CopperCollage(int width, int height, int[] pixels) {
     private static final int MARGIN = 24, GUTTER = 16, ROW_GAP = 20;
     private static final int W = PlateFiles.WIDTH, H = PlateFiles.HEIGHT;
 
+    record Swap(int first, int second) {}
+
     static final class Selection {
+        private static final int HISTORY_LIMIT = 32;
         private final List<Path> files = new ArrayList<>(MAX);
         private CopperFrame frame = CopperFrame.COPPER;
+        // Only retain positions. No pixel snapshots or file references survive a change of picks.
+        private final ArrayDeque<Swap> past = new ArrayDeque<>();
+        private final ArrayDeque<Swap> future = new ArrayDeque<>();
 
         int count() { return files.size(); }
         int order(Path file) { return files.indexOf(file) + 1; }
@@ -26,11 +33,43 @@ record CopperCollage(int width, int height, int[] pixels) {
         List<Path> snapshot() { return List.copyOf(files); }
         CopperFrame frame() { return frame; }
         void nextFrame() { frame = frame.next(); }
-        void swap(int first, int second) { Collections.swap(files, first, second); }
-        void clear() { files.clear(); }
+        boolean canUndo() { return !past.isEmpty(); }
+        boolean canRedo() { return !future.isEmpty(); }
+
+        void swap(int first, int second) {
+            if (first == second) return;
+            Collections.swap(files, first, second);
+            if (past.size() == HISTORY_LIMIT) past.removeFirst();
+            past.addLast(new Swap(first, second));
+            future.clear();
+        }
+
+        Swap undo() { return replay(past, future); }
+        Swap redo() { return replay(future, past); }
+
+        private Swap replay(ArrayDeque<Swap> from, ArrayDeque<Swap> to) {
+            var move = from.removeLast();
+            Collections.swap(files, move.first, move.second);
+            to.addLast(move);
+            return move;
+        }
+
+        private void forgetMoves() {
+            past.clear();
+            future.clear();
+        }
+
+        void clear() {
+            files.clear();
+            forgetMoves();
+        }
 
         void toggle(Path file) {
-            if (!files.remove(file) && files.size() < MAX) files.add(file);
+            if (!files.remove(file)) {
+                if (files.size() == MAX) return;
+                files.add(file);
+            }
+            forgetMoves();
         }
     }
 

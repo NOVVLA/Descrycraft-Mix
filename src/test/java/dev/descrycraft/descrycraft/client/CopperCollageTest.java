@@ -57,6 +57,60 @@ class CopperCollageTest {
     }
 
     @Test
+    void undoAndRedoFollowSwapOrderWithoutChangingFramesOrSelections() {
+        var picks = new CopperCollage.Selection();
+        var a = Path.of("a.png");
+        var b = Path.of("b.png");
+        var c = Path.of("c.png");
+        List.of(a, b, c).forEach(picks::toggle);
+        assertFalse(picks.canUndo() || picks.canRedo());
+        picks.swap(0, 1);
+        picks.swap(1, 2);
+        picks.nextFrame();
+        assertEquals(List.of(b, c, a), picks.snapshot());
+        assertEquals(new CopperCollage.Swap(1, 2), picks.undo());
+        assertEquals(List.of(b, a, c), picks.snapshot());
+        assertTrue(picks.canUndo() && picks.canRedo());
+        assertEquals(new CopperCollage.Swap(0, 1), picks.undo());
+        assertEquals(List.of(a, b, c), picks.snapshot());
+        assertFalse(picks.canUndo());
+        assertEquals(new CopperCollage.Swap(0, 1), picks.redo());
+        assertEquals(new CopperCollage.Swap(1, 2), picks.redo());
+        assertEquals(List.of(b, c, a), picks.snapshot());
+        assertFalse(picks.canRedo());
+        assertSame(CopperFrame.MOSS, picks.frame());
+        picks.undo();
+        picks.swap(0, 0);
+        assertTrue(picks.canRedo());
+        picks.swap(0, 2);
+        assertFalse(picks.canRedo());
+        assertEquals(List.of(c, a, b), picks.snapshot());
+        picks.undo();
+        picks.toggle(b);
+        assertFalse(picks.canUndo() || picks.canRedo());
+        picks.swap(0, 1);
+        picks.clear();
+        assertFalse(picks.canUndo() || picks.canRedo());
+    }
+
+    @Test
+    void swapHistoryStaysBoundedAndIgnoresRejectedPicks() {
+        var picks = new CopperCollage.Selection();
+        for (int n = 0; n < CopperCollage.MAX; n++) picks.toggle(Path.of(n + ".png"));
+        picks.swap(1, 2);
+        var oldest = picks.snapshot();
+        for (int n = 0; n < 32; n++) picks.swap(0, n % 5 + 1);
+        var newest = picks.snapshot();
+        picks.toggle(Path.of("seventh.png"));
+        for (int n = 0; n < 32; n++) picks.undo();
+        assertFalse(picks.canUndo());
+        assertEquals(oldest, picks.snapshot());
+        for (int n = 0; n < 32; n++) picks.redo();
+        assertFalse(picks.canRedo());
+        assertEquals(newest, picks.snapshot());
+    }
+
+    @Test
     void everyPairSwapsLosslesslyInPlaceIncludingLargePanels(@TempDir Path game) throws IOException {
         var photos = new ArrayList<Path>();
         for (int i = 0; i < 6; i++) {

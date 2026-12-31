@@ -2,7 +2,7 @@
 
 **Minecraft Java 版 26.3 · NeoForge · Java 25**
 
-**开发版 1.1.11-dev** 可在[本地相册](#设置与本地相册)中把铜版照片拼成旅行纪念图，选一款像素相框，再从「已存拼图」放大查看。下方的公开下载仍是正式版 1.0.0。[查看变更日志](CHANGELOG.md)
+**开发版 1.1.12-dev** 可在[本地相册](#设置与本地相册)中把铜版照片拼成旅行纪念图，选一款像素相框，再从「已存拼图」放大查看。下方的公开下载仍是正式版 1.0.0。[查看变更日志](CHANGELOG.md)
 
 站在峡谷边，先把侦查无人机放下去。你可以沿着岩壁找洞口，悬停后转动云台看清远处的箱子，也可以戴上飞控眼镜，看一片黑暗的洞穴逐渐浮出青紫色的轮廓。按 **V** 回到自己的视角，无人机留在原地；按 **R**，才是把它收回来。
 
@@ -19,7 +19,7 @@
 
 公开发布的 [Mix 1.0.0](https://github.com/NOVVLA/Descrycraft-Mix/releases/tag/1.0.0) 和本分支开发版有不同的功能。[正式版源码](https://github.com/NOVVLA/Descrycraft-Mix/tree/1.0.0) 和 [26.3 开发分支](https://github.com/NOVVLA/Descrycraft-Mix/tree/dev/Drone-Flight-Overhaul) 可分别查阅。默认分支 `main` 仍为 1.21.1。
 
-本地开发版包含尚未推送的提交。请使用配套源码包，确认 `gradle.properties` 中的 `mod_version` 为 `1.1.11-dev`。在源码根目录用 JDK 25 执行 `./gradlew build`，Windows 使用 `.\gradlew.bat build`。将 `build/libs/Descrycraft-1.1.11-dev.jar` 放入 Minecraft 26.3 的 NeoForge 实例的 `mods` 文件夹。本版以 NeoForge 26.3.0.115 构建和验证。请不要和旧版 JAR 同时加载。
+本地开发版包含尚未推送的提交。请使用配套源码包，确认 `gradle.properties` 中的 `mod_version` 为 `1.1.12-dev`。在源码根目录用 JDK 25 执行 `./gradlew build`，Windows 使用 `.\gradlew.bat build`。将 `build/libs/Descrycraft-1.1.12-dev.jar` 放入 Minecraft 26.3 的 NeoForge 实例的 `mods` 文件夹。本版以 NeoForge 26.3.0.115 构建和验证。请不要和旧版 JAR 同时加载。
 
 ## 设置与本地相册
 
@@ -272,7 +272,7 @@ HUD 页可以选择预设色，或输入 `#RGB` 和 `#RRGGBB` 格式的颜色。
 - `/descrycraft shake false`：关闭本机的镜头震动。改成 `true` 恢复，不带参数查看状态。
 - `/descrycraft doorinteract false`：关闭这个世界的无人机开门功能。改成 `true` 恢复，不带参数查看状态。
 - `/descrycraft dimension`：查看当前维度、上次记录和无人机状态。
-- 进服时提示版本不匹配，请确认双方使用同一份 JAR。1.0.0 正式版使用网络协议 9，当前 1.1.11-dev 使用协议 19。
+- 进服时提示版本不匹配，请确认双方使用同一份 JAR。1.0.0 正式版使用网络协议 9，当前 1.1.12-dev 使用协议 19。
 
 </details>
 
