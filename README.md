@@ -159,7 +159,9 @@ Drones launched from the same box group form a formation automatically; the defa
 
 ---
 
-Descrycraft Mix continues development of [Descrycraft by WHEVEN1924](https://github.com/WHEVEN1924/Descrycraft). Thanks to the original author for the drone models and gameplay foundation. This project is licensed under [AGPL-3.0-only](LICENSE).
+**NKVDS** leads development and maintenance of Descrycraft Mix, based on [Descrycraft](https://github.com/WHEVEN1924/Descrycraft) by Dr0wse486 and WHEVEN1924. The mod code is licensed under [AGPL-3.0-only](LICENSE).
+
+The base drone model was generated with **Tripo AI**, edited in Blender by WHEVEN1924 and integrated by Dr0wse486. See the [model credits and CC BY 4.0 notice](src/main/resources/META-INF/THIRD_PARTY_NOTICES.md).
 
 ---
 
@@ -319,7 +321,9 @@ Descrycraft Mix continues development of [Descrycraft by WHEVEN1924](https://git
 
 ---
 
-Descrycraft Mix 基于 [WHEVEN1924 的 Descrycraft](https://github.com/WHEVEN1924/Descrycraft) 继续开发。感谢原作者提供的机体模型和玩法基础。项目沿用 [AGPL-3.0-only](LICENSE) 许可证。
+**NKVDS** 主导开发和维护 Descrycraft Mix。原项目 [Descrycraft](https://github.com/WHEVEN1924/Descrycraft) 由 Dr0wse486 和 WHEVEN1924 开发。模组代码采用 [AGPL-3.0-only](LICENSE)。
+
+无人机基础模型由 **Tripo AI** 生成，WHEVEN1924 在 Blender 中编辑，Dr0wse486 完成模型接入。详见[模型署名与 CC BY 4.0 声明](src/main/resources/META-INF/THIRD_PARTY_NOTICES.md)。
 
 ---
 
@@ -475,7 +479,9 @@ Descrycraft Mix 基于 [WHEVEN1924 的 Descrycraft](https://github.com/WHEVEN192
 
 ---
 
-Descrycraft Mix 延續開發自 [WHEVEN1924 的 Descrycraft](https://github.com/WHEVEN1924/Descrycraft)。感謝原作者提供無人機模型與玩法基礎。本專案採用 [AGPL-3.0-only](LICENSE) 授權。
+**NKVDS** 主導開發並維護 Descrycraft Mix。原專案 [Descrycraft](https://github.com/WHEVEN1924/Descrycraft) 由 Dr0wse486 和 WHEVEN1924 開發。模組程式碼採用 [AGPL-3.0-only](LICENSE) 授權。
+
+無人機基礎模型由 **Tripo AI** 生成，WHEVEN1924 在 Blender 中編輯，Dr0wse486 將模型整合至模組。詳見[模型署名與 CC BY 4.0 聲明](src/main/resources/META-INF/THIRD_PARTY_NOTICES.md)。
 
 ---
 
@@ -631,7 +637,9 @@ Les drones lancés depuis une même caisse forment automatiquement un groupe ; l
 
 ---
 
-Descrycraft Mix poursuit le développement de [Descrycraft par WHEVEN1924](https://github.com/WHEVEN1924/Descrycraft). Merci à l'auteur d'origine pour les modèles de drones et les bases du gameplay. Licence : [AGPL-3.0-only](LICENSE).
+**NKVDS** dirige le développement et assure la maintenance de Descrycraft Mix, basé sur [Descrycraft](https://github.com/WHEVEN1924/Descrycraft) de Dr0wse486 et WHEVEN1924. Le code du mod est sous licence [AGPL-3.0-only](LICENSE).
+
+Le modèle de base du drone a été généré avec **Tripo AI**, puis modifié dans Blender par WHEVEN1924 et intégré au mod par Dr0wse486. Voir les [crédits du modèle et la mention CC BY 4.0](src/main/resources/META-INF/THIRD_PARTY_NOTICES.md).
 
 ---
 
@@ -787,4 +795,6 @@ Descrycraft Mix poursuit le développement de [Descrycraft par WHEVEN1924](https
 
 ---
 
-Descrycraft Mix продолжает развитие [Descrycraft от WHEVEN1924](https://github.com/WHEVEN1924/Descrycraft). Благодарим автора оригинала за модели дронов и основу игрового процесса. Лицензия проекта — [AGPL-3.0-only](LICENSE).
+**NKVDS** руководит разработкой и поддерживает Descrycraft Mix. В основе проекта лежит [Descrycraft](https://github.com/WHEVEN1924/Descrycraft) авторов Dr0wse486 и WHEVEN1924. Код мода распространяется по лицензии [AGPL-3.0-only](LICENSE).
+
+Исходная модель дрона создана с помощью **Tripo AI**. WHEVEN1924 отредактировал её в Blender, а Dr0wse486 добавил в мод. Подробнее в [сведениях об авторах модели и лицензии CC BY 4.0](src/main/resources/META-INF/THIRD_PARTY_NOTICES.md).
