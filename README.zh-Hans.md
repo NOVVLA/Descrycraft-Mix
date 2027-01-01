@@ -42,3 +42,5 @@ Minecraft Java 26.3 · NeoForge · Mix 1.1.0 开发版
 **断开不等于回收。** 按 V 后无人机仍在耗电。想把它放回背包请按 R；如果装了吊挂且正在载人，先退出驾驶并脱离吊挂。
 
 [完整中文指南](README.md) · [模块图鉴](README.md#模块图鉴) · [合成摆法](docs/recipes.md) · [下载正式版](https://github.com/NOVVLA/Descrycraft-Mix/releases/tag/1.0.0)
+
+无人机基础模型由 **Tripo AI** 生成。参见[模型署名与 CC BY 4.0 声明](src/main/resources/META-INF/THIRD_PARTY_NOTICES.md)及[项目署名](README.md#署名与许可)。

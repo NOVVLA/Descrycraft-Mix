@@ -1,5 +1,12 @@
 # Hard-surface drone model → integration
 
+The base mesh was generated with **Tripo AI** and edited in Blender by WHEVEN1924.
+Dr0wse486 integrated it into Descrycraft. See the
+[model credits and CC BY 4.0 notice](../src/main/resources/META-INF/THIRD_PARTY_NOTICES.md).
+
+NKVDS also prepared a variant using a 50% decimation ratio. The two OBJ files
+in this branch match the upstream meshes.
+
 > Evaluated: a Blender-exported hard-surface mesh.
 > Against: the procedural model it replaced (`tools/generate_drone_mesh.py` → 21 parts / 260 faces).
 > Every claim below is checked against `neoforge-21.1.251-sources.jar`.
