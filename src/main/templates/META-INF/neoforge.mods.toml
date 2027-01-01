@@ -7,6 +7,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 authors="Dr0wse486, WHEVEN1924"
+credits="Base drone model generated with Tripo AI (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Edited by WHEVEN1924 and integrated by Dr0wse486. See META-INF/THIRD_PARTY_NOTICES.md."
 description='''
 Adds a scout drone you can deploy, pilot remotely and throw to mark creatures.
 Right click to deploy, press V to link in / out, press G to throw one, R to recall.
