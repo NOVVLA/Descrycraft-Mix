@@ -246,4 +246,8 @@
 
 ---
 
-Descrycraft Mix 基于 [WHEVEN1924 的 Descrycraft](https://github.com/WHEVEN1924/Descrycraft) 继续开发。感谢原作者提供的机体模型和玩法基础。项目沿用 [AGPL-3.0-only](LICENSE) 许可证。
+## 署名与许可
+
+**NKVDS** 主导开发和维护 Descrycraft Mix。原项目 [Descrycraft](https://github.com/WHEVEN1924/Descrycraft) 由 Dr0wse486 和 WHEVEN1924 开发。模组代码采用 [AGPL-3.0-only](LICENSE)。
+
+无人机基础模型由 **Tripo AI** 生成，WHEVEN1924 在 Blender 中编辑，Dr0wse486 完成模型接入。基础模型按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名。详见[模型署名与修改说明](src/main/resources/META-INF/THIRD_PARTY_NOTICES.md)。
